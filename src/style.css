@@ -449,6 +449,15 @@ main {
   height: min(720px, calc(100svh - 32px));
 }
 
+.maze-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
 /*
  * <main>이 "시뮬레이션 스테이지"다 - canvasFit.js가 매 리사이즈마다 이 요소의 width/height를
  * 정사각형(min(가로 여유, 세로 여유))으로 직접 지정한다. 정사각형이 아닌(직사각형) 미로가
@@ -456,7 +465,7 @@ main {
  * align-self:center는 .maze-column(align-items:stretch)이 기본으로 <main>을 폭 100%로
  * 늘리는 것을 막고, 스테이지가 부모보다 좁을 때도 수평 중앙에 오도록 한다.
  */
-.maze-column main {
+.maze-stage main {
   display: flex;
   justify-content: center;
   align-items: center;
@@ -484,6 +493,91 @@ main {
 }
 
 @media (max-width: 900px) {
+  #app {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .toolbar,
+  .workspace,
+  .maze-column {
+    display: contents;
+  }
+
+  header {
+    order: 0;
+  }
+
+  .run-readout {
+    order: 1;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+
+  .maze-stage {
+    order: 2;
+    flex: none;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+
+  .toolbar-actions {
+    order: 3;
+    margin-top: 16px;
+  }
+
+  .toolbar-mode {
+    order: 4;
+    margin-top: 10px;
+  }
+
+  .controls {
+    order: 5;
+    margin-bottom: 0;
+  }
+
+  .sensor-hud {
+    order: 6;
+  }
+
+  .settings-panel {
+    order: 7;
+    margin-top: 20px;
+  }
+
+  .code-panel {
+    order: 8;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100svh - 140px);
+  }
+
+  .code-panel-header {
+    order: 0;
+  }
+
+  .code-panel .code-actions {
+    order: 1;
+  }
+
+  .code-panel .code-editor {
+    order: 2;
+  }
+
+  .code-panel .drive-status {
+    order: 3;
+  }
+
+  .code-panel .hint {
+    order: 4;
+    margin: 12px 0 0;
+  }
+
+  .workspace.code-expanded .code-panel {
+    max-height: none;
+    overflow-y: visible;
+  }
+
   .workspace {
     grid-template-columns: minmax(0, 1fr);
     min-height: 0;
@@ -492,10 +586,6 @@ main {
   .code-panel,
   .maze-column {
     grid-column: 1;
-  }
-
-  .maze-column {
-    height: min(560px, calc(100svh - 24px));
   }
 
   .toolbar {

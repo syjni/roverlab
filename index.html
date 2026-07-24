@@ -16,7 +16,7 @@
 
       <!-- 상단 툴바: 실행/리셋/모드/상태를 항상 접근 가능하게 고정 배치 -->
       <div class="toolbar">
-        <div class="toolbar-group">
+        <div class="toolbar-group toolbar-actions">
           <button id="start-run-btn" type="button">주행 시작</button>
           <button id="reset-run-btn" type="button">리셋</button>
         </div>
@@ -124,9 +124,11 @@
         </section>
 
         <section class="maze-column">
-          <main>
-            <canvas id="maze-canvas"></canvas>
-          </main>
+          <div class="maze-stage">
+            <main>
+              <canvas id="maze-canvas"></canvas>
+            </main>
+          </div>
           <p class="controls">방향키 또는 W/A/S/D로 수동 조작 (자동 주행 끄면 사용 가능)</p>
           <div class="sensor-hud">
             <span>front <strong id="sensor-front">-</strong></span>

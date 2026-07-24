@@ -42,16 +42,14 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     throw new Error('2D canvas context unavailable')
   }
 
-  const mazeColumn = document.querySelector('.maze-column')
+  const mazeStage = document.querySelector('.maze-stage')
   const canvasFitter = createCanvasFitter({
     canvas,
     ctx,
-    container: mazeColumn,
-    stage: mazeColumn?.querySelector('main') ?? null,
-    belowElements: [document.querySelector('.controls'), document.querySelector('.sensor-hud')].filter(Boolean),
+    container: mazeStage,
+    stage: mazeStage?.querySelector('main') ?? null,
   })
-  // 미로/차량 설정을 펼치거나 접으면(<details>) 페이지 세로 배치가 바뀌어 mazeColumn의 위치(top)가
-  // 바뀐다 - ResizeObserver는 폭 변화만 감지하므로, 여기서 따로 재계산을 걸어준다.
+  // 설정 패널 토글 뒤 반응형 레이아웃이 안정된 프레임에서 캔버스 크기를 한 번 더 확인한다.
   document.querySelector('.settings-panel')?.addEventListener('toggle', canvasFitter.scheduleResize)
 
   const sensorLabels = {
