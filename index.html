@@ -44,62 +44,89 @@
       </div>
 
       <details class="panel settings-panel">
-        <summary>미로 · 차량 설정</summary>
+        <summary>
+          <span>실험 설정</span>
+          <small>Maze · Vehicle · Algorithm</small>
+        </summary>
 
-        <section class="maze-panel">
-          <h2>미로 설정</h2>
-          <div class="maze-controls">
-            <label>
-              모드
-              <select id="maze-mode">
-                <option value="preset">프리셋</option>
-                <option value="random">랜덤 생성</option>
-              </select>
-            </label>
-            <label id="preset-select-wrap">
-              프리셋
-              <select id="preset-select"></select>
-            </label>
-            <label id="size-select-wrap" class="hidden">
-              크기
-              <select id="size-select"></select>
-            </label>
-            <button id="regenerate-btn" type="button" class="hidden">새로 생성</button>
-          </div>
-        </section>
+        <div class="settings-groups">
+          <fieldset class="settings-group maze-panel">
+            <legend><span>Maze</span><small>미로 환경</small></legend>
+            <div class="control-grid maze-controls">
+              <label class="control-field" for="maze-mode">
+                <span>생성 방식</span>
+                <select id="maze-mode">
+                  <option value="preset">프리셋</option>
+                  <option value="random">랜덤 생성</option>
+                </select>
+              </label>
+              <label class="control-field" id="preset-select-wrap" for="preset-select">
+                <span>프리셋</span>
+                <select id="preset-select"></select>
+              </label>
+              <label class="control-field hidden" id="size-select-wrap" for="size-select">
+                <span>미로 크기</span>
+                <select id="size-select"></select>
+              </label>
+              <button id="regenerate-btn" class="settings-action hidden" type="button">새로 생성</button>
+            </div>
+            <p class="group-helper">프리셋을 선택하거나 지정한 크기의 새 미로를 생성합니다.</p>
+          </fieldset>
 
-        <section class="car-panel">
-          <h2>차량 설정</h2>
-          <p class="hint">
-            차체 비율/바닥 재질/모터 슬라이더는 언제든 바꿀 수 있고, 자동주행의 90° 회전 계산(sensor.turnSpeed)은
-            항상 최신 값과 맞춰집니다.
-          </p>
-          <div class="car-controls">
-            <label>
-              차체 비율
-              <select id="car-ratio-select"></select>
-            </label>
-            <label>
-              바닥 재질
-              <select id="floor-material-select"></select>
-            </label>
-          </div>
-          <p id="floor-material-info" class="floor-material-info"></p>
-          <div class="car-sliders">
-            <label>
-              모터 힘 <span id="motor-power-value" class="slider-value">100%</span>
-              <input type="range" id="motor-power-slider" min="0.5" max="1.5" step="0.05" value="1" />
-            </label>
-            <label>
-              회전 민감도 <span id="turn-power-value" class="slider-value">100%</span>
-              <input type="range" id="turn-power-slider" min="0.5" max="1.5" step="0.05" value="1" />
-            </label>
-            <label>
-              감속·저항 <span id="drag-value" class="slider-value">100%</span>
-              <input type="range" id="drag-slider" min="0.5" max="1.5" step="0.05" value="1" />
-            </label>
-          </div>
-        </section>
+          <fieldset class="settings-group car-panel">
+            <legend><span>Vehicle</span><small>차량 거동</small></legend>
+            <div class="control-grid car-controls">
+              <label class="control-field" for="car-ratio-select">
+                <span>차체 비율</span>
+                <select id="car-ratio-select"></select>
+              </label>
+              <label class="control-field" for="floor-material-select">
+                <span>바닥 재질</span>
+                <select id="floor-material-select" aria-describedby="floor-material-info"></select>
+              </label>
+            </div>
+            <p id="floor-material-info" class="floor-material-info"></p>
+            <div class="car-sliders">
+              <label class="range-control" for="motor-power-slider">
+                <span class="control-label-row">
+                  <span>모터 출력</span>
+                  <output id="motor-power-value" class="slider-value" for="motor-power-slider">100%</output>
+                </span>
+                <input type="range" id="motor-power-slider" min="0.5" max="1.5" step="0.05" value="1" />
+              </label>
+              <label class="range-control" for="turn-power-slider">
+                <span class="control-label-row">
+                  <span>회전 민감도</span>
+                  <output id="turn-power-value" class="slider-value" for="turn-power-slider">100%</output>
+                </span>
+                <input type="range" id="turn-power-slider" min="0.5" max="1.5" step="0.05" value="1" />
+              </label>
+              <label class="range-control" for="drag-slider">
+                <span class="control-label-row">
+                  <span>감속·저항</span>
+                  <output id="drag-value" class="slider-value" for="drag-slider">100%</output>
+                </span>
+                <input type="range" id="drag-slider" min="0.5" max="1.5" step="0.05" value="1" />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset class="settings-group algorithm-panel">
+            <legend><span>Algorithm</span><small>주행 방식</small></legend>
+            <div class="algorithm-controls">
+              <label class="control-field" for="example-select">
+                <span>예제 알고리즘</span>
+                <select id="example-select"></select>
+              </label>
+              <button id="load-code-btn" class="settings-action" type="button">코드 불러오기</button>
+              <label class="autopilot-toggle checkbox-control" for="autopilot-toggle">
+                <input type="checkbox" id="autopilot-toggle" disabled />
+                <span>자동주행 사용</span>
+              </label>
+            </div>
+            <p class="group-helper">선택한 예제를 편집기에 불러온 뒤 자동주행을 활성화합니다.</p>
+          </fieldset>
+        </div>
       </details>
 
       <!-- 2단 작업영역: 왼쪽 코드(30%) / 오른쪽 미로(70%), 확장 버튼으로 비율 토글 -->
@@ -115,17 +142,6 @@
             각속도(rad/s)예요. { forward, backward, left, right } boolean(+ 선택으로 steer 또는 leftWheel/rightWheel)을
             반환하세요.
           </p>
-          <div class="code-actions">
-            <label>
-              예제
-              <select id="example-select"></select>
-            </label>
-            <button id="load-code-btn" type="button">코드 불러오기</button>
-            <label class="autopilot-toggle">
-              <input type="checkbox" id="autopilot-toggle" disabled />
-              자동 주행
-            </label>
-          </div>
           <div class="code-editor" id="code-editor">
             <pre class="code-editor-highlight" aria-hidden="true"><code id="drive-code-highlight" class="language-javascript"></code></pre>
             <textarea id="drive-code" class="code-editor-input" spellcheck="false" rows="12" wrap="off"></textarea>

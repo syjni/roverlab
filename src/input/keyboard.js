@@ -10,6 +10,10 @@ const KEY_MAP = {
   KeyD: 'right',
 }
 
+export function isKeyboardControlTarget(eventTarget) {
+  return Boolean(eventTarget?.closest?.('input, select, textarea, button, a, [contenteditable="true"]'))
+}
+
 export function createKeyboardInput(target = window) {
   const state = { forward: false, backward: false, left: false, right: false }
 
@@ -21,8 +25,16 @@ export function createKeyboardInput(target = window) {
     event?.preventDefault?.()
   }
 
-  const onKeyDown = (e) => setKey(e.code, true, e)
-  const onKeyUp = (e) => setKey(e.code, false, e)
+  const onKeyDown = (e) => {
+    if (isKeyboardControlTarget(e.target)) return
+    setKey(e.code, true, e)
+  }
+  const onKeyUp = (e) => {
+    const action = KEY_MAP[e.code]
+    if (!action) return
+    state[action] = false
+    if (!isKeyboardControlTarget(e.target)) e.preventDefault()
+  }
 
   target.addEventListener('keydown', onKeyDown)
   target.addEventListener('keyup', onKeyUp)
