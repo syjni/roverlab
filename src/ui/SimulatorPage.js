@@ -1,4 +1,5 @@
 import { renderMaze, renderCar, renderSensors, renderTrail } from '../render/renderer.js'
+import { computeSensors } from '../car/sensors.js'
 import { PRESETS, RANDOM_SIZE_OPTIONS, getPresetById, getRandomSizeById, generateDfsMaze } from '../maze/mazeCatalog.js'
 import { CAR_RATIO_OPTIONS, DEFAULT_CAR_RATIO_ID, getCarRatioById } from '../car/carRatioOptions.js'
 import { FLOOR_MATERIALS, DEFAULT_FLOOR_MATERIAL_ID, getFloorMaterialById } from '../car/floorMaterials.js'
@@ -9,6 +10,12 @@ import { SimulationEngine } from '../engine/SimulationEngine.js'
 import { createCanvasFitter } from './canvasFit.js'
 import { createCodeHighlighter } from './codeEditor.js'
 import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
+import {
+  SENSOR_STATE_LABEL,
+  formatHeading,
+  formatSensorDistance,
+  getSensorState,
+} from './telemetryUi.js'
 
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
@@ -52,11 +59,26 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   // 설정 패널 토글 뒤 반응형 레이아웃이 안정된 프레임에서 캔버스 크기를 한 번 더 확인한다.
   document.querySelector('.settings-panel')?.addEventListener('toggle', canvasFitter.scheduleResize)
 
-  const sensorLabels = {
-    front: document.querySelector('#sensor-front'),
-    left: document.querySelector('#sensor-left'),
-    right: document.querySelector('#sensor-right'),
+  const sensorMetrics = {
+    front: {
+      value: document.querySelector('#sensor-front'),
+      state: document.querySelector('#sensor-front-state'),
+      container: document.querySelector('#sensor-front-metric'),
+    },
+    left: {
+      value: document.querySelector('#sensor-left'),
+      state: document.querySelector('#sensor-left-state'),
+      container: document.querySelector('#sensor-left-metric'),
+    },
+    right: {
+      value: document.querySelector('#sensor-right'),
+      state: document.querySelector('#sensor-right-state'),
+      container: document.querySelector('#sensor-right-metric'),
+    },
   }
+  const vehicleSpeed = document.querySelector('#vehicle-speed')
+  const vehicleHeading = document.querySelector('#vehicle-heading')
+  const vehicleControlMode = document.querySelector('#vehicle-control-mode')
 
   const codeInput = document.querySelector('#drive-code')
   const codeHighlighter = createCodeHighlighter({
@@ -113,6 +135,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   engine.onStatusMessage = (message) => {
     driveStatus.textContent = message
     syncAutopilotToggle(autopilotToggle, engine)
+    updateVehicleTelemetry()
   }
   canvasFitter.setMazeSource(() => engine.maze)
 
@@ -192,6 +215,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   function loadMaze(nextMaze) {
     engine.loadMaze(nextMaze)
     updateRunUi()
+    refreshTelemetry()
     canvasFitter.resize()
     window.__maze__ = engine.maze
   }
@@ -235,6 +259,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
   autopilotToggle.addEventListener('change', (event) => {
     engine.setAutopilotEnabled(event.target.checked)
+    updateVehicleTelemetry()
   })
 
   function updateRunUi() {
@@ -259,6 +284,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     syncAutopilotToggle(autopilotToggle, engine)
     driveStatus.textContent = getResetDriveStatus(engine)
     updateRunUi()
+    refreshTelemetry()
   })
 
   // 코드 패널 확장 버튼 (레이아웃 개편): 미로/캔버스 크기는 그대로 두고, 코드 패널만
@@ -278,10 +304,31 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
   let lastTime = performance.now()
 
-  function updateSensorHud(sensors) {
-    sensorLabels.front.textContent = `${Math.round(sensors.front.distance)}px`
-    sensorLabels.left.textContent = `${Math.round(sensors.left.distance)}px`
-    sensorLabels.right.textContent = `${Math.round(sensors.right.distance)}px`
+  function setText(element, value) {
+    if (element && element.textContent !== value) element.textContent = value
+  }
+
+  function updateVehicleTelemetry() {
+    setText(vehicleSpeed, String(Math.round(engine.car.speed)))
+    setText(vehicleHeading, formatHeading(engine.car.angle))
+    setText(vehicleControlMode, engine.autopilotEnabled ? 'AUTO' : 'MANUAL')
+  }
+
+  function updateTelemetry(sensors) {
+    for (const direction of ['front', 'left', 'right']) {
+      const metric = sensorMetrics[direction]
+      const distance = sensors[direction]?.distance
+      const state = getSensorState(distance, engine.maze.cellSize)
+
+      setText(metric.value, formatSensorDistance(distance))
+      setText(metric.state, SENSOR_STATE_LABEL[state])
+      if (metric.container.dataset.state !== state) metric.container.dataset.state = state
+    }
+    updateVehicleTelemetry()
+  }
+
+  function refreshTelemetry() {
+    updateTelemetry(computeSensors(engine.maze, engine.car))
   }
 
   function frame(now) {
@@ -291,7 +338,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       lastTime = now
 
       const { sensors, wasRunning } = engine.tick(now, dt, keyboard.getState())
-      updateSensorHud(sensors)
+      updateTelemetry(sensors)
 
       if (wasRunning) {
         updateRunUi()
@@ -315,6 +362,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
   updateRunUi()
   updateFloorMaterialInfo()
+  refreshTelemetry()
   canvasFitter.resize()
   requestAnimationFrame(frame)
 

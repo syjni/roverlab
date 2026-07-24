@@ -140,10 +140,61 @@
             </main>
           </div>
           <p class="controls">방향키 또는 W/A/S/D로 수동 조작 (자동 주행 끄면 사용 가능)</p>
-          <div class="sensor-hud">
-            <span>front <strong id="sensor-front">-</strong></span>
-            <span>left <strong id="sensor-left">-</strong></span>
-            <span>right <strong id="sensor-right">-</strong></span>
+        </section>
+
+        <section class="sensor-hud telemetry-panel" aria-labelledby="telemetry-title">
+          <div class="telemetry-heading">
+            <div>
+              <p class="telemetry-kicker">LIVE TELEMETRY</p>
+              <h2 id="telemetry-title">센서 관측</h2>
+            </div>
+            <span class="telemetry-live"><span aria-hidden="true"></span>LIVE</span>
+          </div>
+
+          <div class="telemetry-content">
+            <div class="sensor-metrics" aria-label="거리 센서">
+              <article class="sensor-metric" id="sensor-front-metric" data-state="unknown" aria-label="전방 센서">
+                <div class="sensor-metric-heading">
+                  <span class="sensor-direction sensor-direction-front" aria-hidden="true">↑</span>
+                  <span class="sensor-name"><strong>Front</strong><small>전방</small></span>
+                  <span class="sensor-state" id="sensor-front-state">UNKNOWN</span>
+                </div>
+                <div class="sensor-reading"><strong id="sensor-front">-</strong><span>px</span></div>
+              </article>
+
+              <article class="sensor-metric" id="sensor-left-metric" data-state="unknown" aria-label="좌측 센서">
+                <div class="sensor-metric-heading">
+                  <span class="sensor-direction sensor-direction-left" aria-hidden="true">←</span>
+                  <span class="sensor-name"><strong>Left</strong><small>좌측</small></span>
+                  <span class="sensor-state" id="sensor-left-state">UNKNOWN</span>
+                </div>
+                <div class="sensor-reading"><strong id="sensor-left">-</strong><span>px</span></div>
+              </article>
+
+              <article class="sensor-metric" id="sensor-right-metric" data-state="unknown" aria-label="우측 센서">
+                <div class="sensor-metric-heading">
+                  <span class="sensor-direction sensor-direction-right" aria-hidden="true">→</span>
+                  <span class="sensor-name"><strong>Right</strong><small>우측</small></span>
+                  <span class="sensor-state" id="sensor-right-state">UNKNOWN</span>
+                </div>
+                <div class="sensor-reading"><strong id="sensor-right">-</strong><span>px</span></div>
+              </article>
+            </div>
+
+            <dl class="vehicle-metrics" aria-label="차량 상태">
+              <div class="vehicle-metric">
+                <dt>속도</dt>
+                <dd><strong id="vehicle-speed">0</strong><span>px/s</span></dd>
+              </div>
+              <div class="vehicle-metric">
+                <dt>방향</dt>
+                <dd><strong id="vehicle-heading">0°</strong></dd>
+              </div>
+              <div class="vehicle-metric">
+                <dt>제어</dt>
+                <dd><strong id="vehicle-control-mode">MANUAL</strong></dd>
+              </div>
+            </dl>
           </div>
         </section>
       </div>

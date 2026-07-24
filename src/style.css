@@ -87,20 +87,6 @@ main {
   color: var(--text);
 }
 
-.sensor-hud {
-  margin-top: 10px;
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-  font-family: var(--mono);
-  font-size: 14px;
-  color: var(--text);
-}
-
-.sensor-hud strong {
-  color: var(--text-h);
-}
-
 .hidden {
   display: none !important;
 }
@@ -566,6 +552,10 @@ main {
   align-items: stretch;
   min-width: 0;
   height: min(720px, calc(100svh - 32px));
+  box-sizing: border-box;
+  /* The previous inline sensor row occupied 33px. Preserve that footprint so
+     moving telemetry to its own grid row cannot resize the maze stage. */
+  padding-bottom: 33px;
 }
 
 .maze-stage {
@@ -590,6 +580,214 @@ main {
   align-items: center;
   align-self: center;
   min-width: 0;
+}
+
+/* ---- Sensor telemetry: workspace row below the maze, outside canvas sizing ---- */
+.sensor-hud {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+
+.telemetry-panel {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-cool);
+  color: var(--graphite);
+}
+
+.telemetry-heading,
+.telemetry-content,
+.sensor-metric-heading,
+.sensor-reading,
+.vehicle-metric dd,
+.telemetry-live {
+  display: flex;
+  align-items: center;
+}
+
+.telemetry-heading {
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.telemetry-kicker {
+  margin: 0 0 2px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.telemetry-heading h2 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.telemetry-live {
+  gap: 6px;
+  color: #35654b;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.telemetry-live > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4f8a69;
+}
+
+.telemetry-content {
+  align-items: stretch;
+  gap: 12px;
+}
+
+.sensor-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sensor-metric {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #dfe3e8;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.sensor-metric-heading {
+  gap: 7px;
+  min-width: 0;
+}
+
+.sensor-direction {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #d9dee4;
+  border-radius: 4px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.sensor-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: auto;
+  line-height: 1.05;
+}
+
+.sensor-name strong {
+  font-size: 12px;
+}
+
+.sensor-name small {
+  margin-top: 3px;
+  color: var(--text);
+  font-size: 10px;
+}
+
+.sensor-state {
+  padding: 3px 5px;
+  border: 1px solid #d9dee4;
+  border-radius: 4px;
+  color: #5d6670;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sensor-reading {
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 10px;
+  font-family: var(--mono);
+}
+
+.sensor-reading strong {
+  color: var(--graphite);
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sensor-reading span {
+  color: var(--text);
+  font-size: 10px;
+}
+
+.sensor-metric[data-state='clear'] .sensor-state {
+  border-color: #bdd7c7;
+  background: #edf6f0;
+  color: #35654b;
+}
+
+.sensor-metric[data-state='near'] .sensor-state {
+  border-color: #e3cfaa;
+  background: #faf4e8;
+  color: #7a5922;
+}
+
+.sensor-metric[data-state='blocked'] .sensor-state {
+  border-color: #dfb7b7;
+  background: #faeeee;
+  color: #923f3f;
+}
+
+.vehicle-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(74px, 1fr));
+  gap: 8px;
+  flex: 0 1 330px;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--border);
+}
+
+.vehicle-metric {
+  min-width: 0;
+}
+
+.vehicle-metric dt {
+  margin-bottom: 7px;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.vehicle-metric dd {
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--mono);
+}
+
+.vehicle-metric dd strong {
+  overflow: hidden;
+  color: var(--graphite);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vehicle-metric dd span {
+  color: var(--text);
+  font-size: 9px;
 }
 
 /*
@@ -675,6 +873,42 @@ main {
 
   .sensor-hud {
     order: 6;
+    margin-top: 16px;
+  }
+
+  .telemetry-panel {
+    padding: 12px;
+  }
+
+  .telemetry-content {
+    display: block;
+  }
+
+  .sensor-metric {
+    padding: 9px;
+  }
+
+  .sensor-metric-heading {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  .sensor-state {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 3px;
+  }
+
+  .sensor-reading strong {
+    font-size: 21px;
+  }
+
+  .vehicle-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 10px;
+    padding: 10px 0 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
   }
 
   .settings-panel {
