@@ -6,6 +6,7 @@ import { toManualInput, MANUAL_TURN_SPEED } from '../car/manualControl.js'
 import { validateDriveResult } from '../car/driveContract.js'
 import { DriveRunner } from '../worker/driveRunner.js'
 import { RunManager, RUN_MODE, isCarAtGoal } from '../game/RunManager.js'
+import { RunMetrics } from '../game/RunMetrics.js'
 import { getCarRatioById, DEFAULT_CAR_RATIO_ID } from '../car/carRatioOptions.js'
 
 const NO_INPUT = { forward: false, backward: false, left: false, right: false, steer: 0 }
@@ -53,6 +54,9 @@ export class SimulationEngine {
       carRatio,
     })
     this.runManager = new RunManager()
+    // Phase 2B: 주행 성능 지표 모델. 엔진이 소유하고 tick()에서 관측값을 먹여준다.
+    // 외부(UI)는 getRunSnapshot()으로만 읽고, 내부 상태를 직접 수정하지 않는다.
+    this.metrics = new RunMetrics()
     this.runMode = RUN_MODE.EASY // 개선 요구사항 1: 기본값은 이지 모드
     this.trail = []
 
@@ -93,6 +97,8 @@ export class SimulationEngine {
     this.maze = maze
     this._resetCarToMazeStart()
     this.runManager.reset()
+    // 미로 변경/재생성은 새 실행 경계다. 이전 실행 지표를 버리고, 시작점 재배치 거리도 집계하지 않는다.
+    this.metrics.reset()
   }
 
   // --- 차량 설정 패널이 위임하는 물리 파라미터 변경 (8일차 개선 #3, #5, #6) ---
@@ -113,13 +119,34 @@ export class SimulationEngine {
   startRun(now) {
     this._resetCarToMazeStart()
     this.runManager.start(now)
+    // 지표 시작 기준값은 "시작점으로 리셋된 직후"의 차량 상태로 잡는다.
+    // 이래야 리셋/시작에 의한 순간이동이 이동 거리에 포함되지 않는다.
+    this.metrics.start({
+      position: { x: this.car.x, y: this.car.y },
+      angle: this.car.angle,
+      cellSize: this.maze.cellSize,
+      mazeSize: { rows: this.maze.rows, cols: this.maze.cols },
+      runMode: this.runMode,
+    })
   }
 
   resetRun() {
     this._resetCarToMazeStart()
     this.runManager.reset()
+    this.metrics.reset()
     // 개선 요구사항 1: 리셋하면 모드도 이지로 되돌린다.
     this.runMode = RUN_MODE.EASY
+  }
+
+  /**
+   * UI(Phase 2C)가 사용할 읽기 전용 지표 스냅샷.
+   * - 실행 중: 현재까지 누적된 지표 + 실시간 elapsedMs
+   * - 종료 후: 고정된 최종 결과(runManager.elapsedMs가 종료 시점에 고정되므로 함께 고정됨)
+   * - idle: 0 값과 idle 상태
+   * 반환 객체는 매 호출 새로 만들어지며, 호출자가 수정해도 내부 상태에 영향이 없다.
+   */
+  getRunSnapshot() {
+    return this.metrics.getSnapshot({ elapsedMs: this.runManager.elapsedMs })
   }
 
   stopAutopilot(message) {
@@ -209,9 +236,16 @@ export class SimulationEngine {
       this.driveDtAccumulator += dt // 다음 drive() 호출의 sensor.dt로 넘길 실제 경과 시간을 누적
       this._requestDriveDecision(sensors) // Worker 응답은 비동기 - 도착하면 다음 프레임부터 반영됨
     }
-    const input = this.autopilotEnabled
+    // 이 프레임의 입력을 "무엇으로" 결정하는지를 여기서 확정해 지표에 넘긴다.
+    // autopilot이 켜져 있으면 이 프레임의 입력은 autoInput(자동 결정 결과)이고, 아니면 수동 입력이다.
+    // _requestDriveDecision의 오류/무한루프 방어(stopAutopilot)는 비동기 콜백에서 일어나므로 이
+    // 동기 tick 안에서 autopilotEnabled가 바뀌지 않지만, "처리 후 상태"가 아니라 "입력을 만든
+    // 시점의 소스"를 기록해야 안전하므로 여기서 지역 변수로 못 박는다.
+    const usingAutopilot = this.autopilotEnabled
+    const input = usingAutopilot
       ? this.autoInput
       : toManualInput(manualKeyboardState ?? NO_INPUT, car.turnSpeed, MANUAL_TURN_SPEED)
+    const controlModeUsed = usingAutopilot ? 'auto' : 'manual'
 
     const nextPos = car.integrate(input, dt)
     // 8일차 개선 #3: 원 하나 대신 차체 width/length를 반영한 캡슐 근사로 충돌을 검사한다.
@@ -240,7 +274,28 @@ export class SimulationEngine {
     if (wasRunning) {
       const reachedGoal = isCarAtGoal(maze, car)
       justEnded = this.runManager.update({ now, collided, reachedGoal, mode: this.runMode })
-      if (justEnded) this._emitStatus(this.runManager.result.message)
+
+      // 이 프레임은 "실행 중"에 실제로 움직인 프레임이므로 지표에 관측시킨다.
+      // 주행을 끝내는 마지막 프레임(justEnded)의 이동/회전/충돌도 반드시 포함해야 하므로,
+      // finish() "이전"에 observe()를 먼저 부른다.
+      this.metrics.observe({
+        position: { x: car.x, y: car.y },
+        angle: car.angle,
+        collided,
+        controlMode: controlModeUsed,
+        status: 'running',
+        dtMs: dt * 1000,
+      })
+
+      if (justEnded) {
+        // RunManager가 종료 상태로 확정된 tick에서, 위 observe로 마지막 프레임을 담은 뒤 고정한다.
+        this.metrics.finish({
+          status: this.runManager.status,
+          elapsedMs: this.runManager.elapsedMs,
+          runMode: this.runMode,
+        })
+        this._emitStatus(this.runManager.result.message)
+      }
     }
 
     return { sensors, collided, wasRunning, justEnded }
