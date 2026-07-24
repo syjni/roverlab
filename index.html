@@ -136,12 +136,6 @@
             <h2>drive(sensor) 코드</h2>
             <button id="expand-code-btn" type="button" aria-expanded="false" title="코드 영역 넓게 보기">»</button>
           </div>
-          <p class="hint">
-            sensor = { front, left, right, rightForward, rear, dt, cellSize, turnSpeed }. front/left/right/rightForward/rear는
-            각 방향 벽까지 거리(px), dt는 이번 프레임 간격(초), cellSize는 미로 셀 크기(px), turnSpeed는 차량의 유효
-            각속도(rad/s)예요. { forward, backward, left, right } boolean(+ 선택으로 steer 또는 leftWheel/rightWheel)을
-            반환하세요.
-          </p>
           <div class="code-editor" id="code-editor">
             <pre class="code-editor-highlight" aria-hidden="true"><code id="drive-code-highlight" class="language-javascript"></code></pre>
             <textarea id="drive-code" class="code-editor-input" spellcheck="false" rows="12" wrap="off"></textarea>
@@ -155,7 +149,21 @@
               <canvas id="maze-canvas"></canvas>
             </main>
           </div>
-          <p class="controls">방향키 또는 W/A/S/D로 수동 조작 (자동 주행 끄면 사용 가능)</p>
+          <section class="controls" aria-labelledby="controls-title">
+            <strong id="controls-title" class="controls-title">Controls</strong>
+            <span class="control-guide">
+              <span class="key-group" aria-label="방향키">
+                <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd>
+              </span>
+              <span>또는</span>
+              <span class="key-group" aria-label="W A S D 키">
+                <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+              </span>
+              <span>수동 조작</span>
+            </span>
+            <span class="control-guide"><strong>자동</strong> 코드 불러오기 후 활성화</span>
+            <span class="control-guide"><strong>시작</strong> 판정 · <strong>리셋</strong> 초기화</span>
+          </section>
         </section>
 
         <section class="sensor-hud telemetry-panel" aria-labelledby="telemetry-title">
@@ -214,6 +222,35 @@
           </div>
         </section>
       </div>
+
+      <details class="panel help-panel">
+        <summary>
+          <span>도움말</span>
+          <small>How it works</small>
+        </summary>
+        <div class="help-content">
+          <section aria-labelledby="help-flow-title">
+            <h2 id="help-flow-title">실험 흐름</h2>
+            <p>센서값을 관찰하며 차량 설정과 주행 알고리즘을 실험해보세요.</p>
+            <ol>
+              <li>Maze와 Vehicle 설정으로 실험 환경을 정합니다.</li>
+              <li>Algorithm에서 예제 코드를 선택하고 편집기에 불러옵니다.</li>
+              <li>자동주행을 켜거나 키보드로 직접 주행한 뒤 시작으로 결과 판정을 진행합니다.</li>
+            </ol>
+          </section>
+          <section aria-labelledby="help-code-title">
+            <h2 id="help-code-title">drive(sensor) 입력과 출력</h2>
+            <p>
+              <code>front</code>, <code>left</code>, <code>right</code>, <code>rightForward</code>, <code>rear</code>는
+              벽까지 거리(px)입니다. <code>dt</code>, <code>cellSize</code>, <code>turnSpeed</code>도 함께 전달됩니다.
+            </p>
+            <p>
+              함수는 <code>forward</code>, <code>backward</code>, <code>left</code>, <code>right</code>와 선택적인
+              <code>steer</code> 또는 <code>leftWheel</code>/<code>rightWheel</code>을 반환합니다.
+            </p>
+          </section>
+        </div>
+      </details>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
