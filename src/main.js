@@ -13,6 +13,11 @@ function showFatalError(message, error) {
   if (error) console.error(message, error)
   errorBanner.textContent = message
   errorBanner.classList.remove('hidden')
+  const runStatus = document.querySelector('#run-status')
+  if (runStatus) {
+    runStatus.textContent = '오류'
+    runStatus.dataset.status = 'error'
+  }
 }
 
 window.addEventListener('error', (event) => {

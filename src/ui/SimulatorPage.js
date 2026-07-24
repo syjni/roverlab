@@ -12,8 +12,8 @@ import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
 
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
-  [RUN_STATUS.RUNNING]: '주행 중...',
-  [RUN_STATUS.FINISHED]: '완주!',
+  [RUN_STATUS.RUNNING]: '실행 중',
+  [RUN_STATUS.FINISHED]: '도착',
   [RUN_STATUS.CRASHED]: '충돌',
   [RUN_STATUS.TIMEOUT]: '시간 초과',
 }
@@ -241,9 +241,11 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     runStatusLabel.textContent = RUN_STATUS_LABEL[engine.runManager.status]
     runStatusLabel.dataset.status = engine.runManager.status
     runTimerLabel.textContent = `${(engine.runManager.elapsedMs / 1000).toFixed(2)}초`
-    startRunBtn.disabled = engine.runManager.isRunning()
+    const isRunning = engine.runManager.isRunning()
+    startRunBtn.disabled = isRunning
+    startRunBtn.textContent = isRunning ? '실행 중' : '주행 시작'
     // 주행 판정 중에는 모드를 바꿀 수 없게 막는다 (중간 변경 방지).
-    if (runModeSelect) runModeSelect.disabled = engine.runManager.isRunning()
+    if (runModeSelect) runModeSelect.disabled = isRunning
   }
 
   startRunBtn.addEventListener('click', () => {

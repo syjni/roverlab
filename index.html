@@ -4,33 +4,43 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>미로 주행 시뮬레이터</title>
+    <title>RoverLab | 자율주행 RC카 미로 시뮬레이터</title>
   </head>
   <body>
     <div id="app">
       <div id="error-banner" class="error-banner hidden" role="alert"></div>
-      <header>
-        <h1>미로 주행 시뮬레이터</h1>
-        <p class="subtitle">사용자 코드로 미로를 탈출하는 자율주행 시뮬레이션</p>
-      </header>
+      <div class="app-header">
+        <header>
+          <h1>RoverLab</h1>
+          <p class="subtitle">자율주행 RC카 미로 시뮬레이터</p>
+        </header>
 
-      <!-- 상단 툴바: 실행/리셋/모드/상태를 항상 접근 가능하게 고정 배치 -->
-      <div class="toolbar">
-        <div class="toolbar-group toolbar-actions">
-          <button id="start-run-btn" type="button">주행 시작</button>
-          <button id="reset-run-btn" type="button">리셋</button>
+        <!-- 실행 상태와 핵심 제어: 기존 ID를 유지해 시뮬레이션 이벤트 배선을 그대로 사용한다. -->
+        <div class="toolbar" aria-label="실행 상태 및 제어">
+          <div class="status-controls">
+            <div class="run-readout" aria-live="polite">
+              <span class="metric">
+                <span class="metric-label">상태</span>
+                <strong id="run-status" class="status-badge" data-status="idle">대기 중</strong>
+              </span>
+              <span class="metric">
+                <span class="metric-label">시간</span>
+                <span id="run-timer" class="timer-value">0.00초</span>
+              </span>
+            </div>
+            <label class="toolbar-mode">
+              <span class="metric-label">모드</span>
+              <select id="run-mode-select">
+                <option value="easy">이지 (충돌해도 실패 아님)</option>
+                <option value="hard">하드 (충돌 시 즉시 실패)</option>
+              </select>
+            </label>
+          </div>
+          <div class="toolbar-actions">
+            <button id="start-run-btn" type="button">주행 시작</button>
+            <button id="reset-run-btn" type="button">리셋</button>
+          </div>
         </div>
-        <label class="toolbar-group toolbar-mode">
-          모드
-          <select id="run-mode-select">
-            <option value="easy">이지 (충돌해도 실패 아님)</option>
-            <option value="hard">하드 (충돌 시 즉시 실패)</option>
-          </select>
-        </label>
-        <span class="toolbar-group run-readout">
-          <strong id="run-status" data-status="idle">대기 중</strong>
-          · <span id="run-timer">0.00초</span>
-        </span>
       </div>
 
       <details class="panel settings-panel">
