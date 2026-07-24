@@ -1,0 +1,248 @@
+import { Car } from '../car/Car.js'
+import { checkCarCollision } from '../car/collision.js'
+import { computeSensors } from '../car/sensors.js'
+import { getStartFacingAngle } from '../maze/startFacing.js'
+import { toManualInput, MANUAL_TURN_SPEED } from '../car/manualControl.js'
+import { validateDriveResult } from '../car/driveContract.js'
+import { DriveRunner } from '../worker/driveRunner.js'
+import { RunManager, RUN_MODE, isCarAtGoal } from '../game/RunManager.js'
+import { getCarRatioById, DEFAULT_CAR_RATIO_ID } from '../car/carRatioOptions.js'
+
+const NO_INPUT = { forward: false, backward: false, left: false, right: false, steer: 0 }
+
+// 8일차 개선 #4: 6일차의 CAR_RADIUS_RATIO(0.15, 지름이 통로의 30%)는 지나치게 작았다.
+// 요구사항 문서는 실제 차로:차폭 비유(3.0~3.5m 대 2.0~2.5m)에 맞춰 0.65~0.75를 제안했지만,
+// 이 시뮬레이터는 통로가 정확히 1칸(cellSize) 폭인 그리드 미로라, 차체 길이(length =
+// width*carRatio)가 cellSize를 넘으면 "셀 중앙에 똑바로 서 있기만 해도" 이웃 벽에 캡슐이
+// 겹쳐버린다(직접 스윕해서 확인: ratio 0.65~0.75 x 기본 차체비율 3:2=carRatio 1.5는 length가
+// cellSize의 105~112%가 되어 출발 직후부터 충돌 판정이 남). 기본 차체비율(carRatio=1.5)
+// 기준으로 length <= cellSize를 유지하려면 ratio <= 1/1.5 ≈ 0.667이 필요하고, 실제 회전
+// 여유(코너를 도는 동안 필요한 클리어런스)까지 감안해 0.5로 정했다 - 6일차 기준(0.3)보다는
+// 확실히 커지되, 기본 예제들이 출발 직후 바로 갇히지는 않는 값이다. 그래도 차체가 커진 만큼
+// 좁은 통로 회전 시 충돌 빈도는 이전보다 늘어날 수 있다(README 알려진 제한사항 참고).
+const CORRIDOR_WIDTH_RATIO = 0.5
+
+// 차량이 지나온 경로(trail). 성공 기준 "차량 경로를 화면에서 확인"을 위해 최근 위치를 저장해 옅은 선으로 그린다.
+const MAX_TRAIL_POINTS = 1500
+
+/**
+ * RoverLab 리팩터링 Phase 1: main.js에 뭉쳐 있던 "시뮬레이션 루프 + 상태"를 DOM과
+ * 완전히 분리된 클래스로 뽑아냈다. DOM/캔버스/이벤트 배선은 전혀 모르고, car/maze/sensors/
+ * collision/RunManager/DriveRunner 같은 순수 로직만 조립·오케스트레이션한다.
+ *
+ * 이렇게 분리하면 (a) Node 테스트에서 requestAnimationFrame 없이 tick()을 직접 호출해
+ * 검증할 수 있고, (b) 나중에 비교 뷰에서 이 엔진 인스턴스를 여러 개 동시에 띄우는 것도
+ * 자연스러워진다(RoverLab 로드맵의 전제조건).
+ *
+ * 동작은 리팩터링 전(main.js 안의 코드)과 100% 동일하게 유지하는 것이 이 Phase의 목표이므로,
+ * 로직을 개선하거나 새 기능을 넣지 않았다 - 그대로 옮기기만 했다.
+ */
+export class SimulationEngine {
+  /**
+   * @param {{maze: import('../maze/Maze.js').Maze, carRatio?: number, driveRunner?: DriveRunner}} options
+   */
+  constructor({ maze, carRatio = getCarRatioById(DEFAULT_CAR_RATIO_ID).ratio, driveRunner = new DriveRunner() } = {}) {
+    if (!maze) throw new Error('SimulationEngine에는 초기 maze가 필요합니다.')
+
+    this.maze = maze
+    this.car = new Car({
+      x: 0,
+      y: 0,
+      angle: 0,
+      width: maze.cellSize * CORRIDOR_WIDTH_RATIO,
+      carRatio,
+    })
+    this.runManager = new RunManager()
+    this.runMode = RUN_MODE.EASY // 개선 요구사항 1: 기본값은 이지 모드
+    this.trail = []
+
+    this.driveRunner = driveRunner
+    this.autopilotEnabled = false
+    this.awaitingDriveResult = false
+    this.autoInput = NO_INPUT
+    // 자동 주행 시 drive() 호출은 Worker 응답을 기다리느라 매 프레임 일어나지 않는다.
+    // 그래서 "직전 결정 이후 실제로 흐른 시간"을 누적해두었다가 다음 drive() 호출의 sensor.dt로 넘긴다.
+    // 이렇게 해야 예제의 90도 회전 계산(turnRemaining -= turnSpeed*dt)이 실제 회전량과 일치한다.
+    this.driveDtAccumulator = 0
+
+    // UI(SimulatorPage)가 설정하는 콜백: 자동주행 상태 메시지나 주행 결과 메시지가 바뀔 때 불린다.
+    // (message: string) => void
+    this.onStatusMessage = null
+
+    this._resetCarToMazeStart()
+  }
+
+  _emitStatus(message) {
+    if (message && this.onStatusMessage) this.onStatusMessage(message)
+  }
+
+  _resetCarToMazeStart() {
+    const { maze, car } = this
+    const x = (maze.start.col + 0.5) * maze.cellSize
+    const y = (maze.start.row + 0.5) * maze.cellSize
+    // 8일차 개선 #1: 시작 각도를 항상 동쪽(0)으로 고정하지 않고, 시작 셀에서 열린 방향을 향하게
+    // 한다 - 그래야 front-blocked 대응이 없는 사용자 코드도 출발 즉시 전진할 수 있다.
+    car.reset(x, y, getStartFacingAngle(maze))
+    // 8일차 개선 #4: 미로(cellSize)가 바뀔 때마다 통로 폭 비율에 맞춰 차폭/차체 길이를 재계산한다.
+    car.setWidth(maze.cellSize * CORRIDOR_WIDTH_RATIO)
+    this.trail = [{ x, y }]
+  }
+
+  /** 미로를 교체한다(프리셋 변경/랜덤 재생성). 차량 위치와 주행 판정을 초기 상태로 되돌린다. */
+  loadMaze(maze) {
+    this.maze = maze
+    this._resetCarToMazeStart()
+    this.runManager.reset()
+  }
+
+  // --- 차량 설정 패널이 위임하는 물리 파라미터 변경 (8일차 개선 #3, #5, #6) ---
+  setCarRatio(ratio) {
+    this.car.setCarRatio(ratio)
+  }
+  setFloorMaterial(material) {
+    this.car.setFloorMaterial(material)
+  }
+  setMotorTuning(tuning) {
+    this.car.setMotorTuning(tuning)
+  }
+
+  setRunMode(mode) {
+    this.runMode = mode === RUN_MODE.HARD ? RUN_MODE.HARD : RUN_MODE.EASY
+  }
+
+  startRun(now) {
+    this._resetCarToMazeStart()
+    this.runManager.start(now)
+  }
+
+  resetRun() {
+    this._resetCarToMazeStart()
+    this.runManager.reset()
+    // 개선 요구사항 1: 리셋하면 모드도 이지로 되돌린다.
+    this.runMode = RUN_MODE.EASY
+  }
+
+  stopAutopilot(message) {
+    this.autopilotEnabled = false
+    this.autoInput = NO_INPUT
+    this.driveDtAccumulator = 0
+    this._emitStatus(message)
+  }
+
+  setAutopilotEnabled(enabled) {
+    this.autopilotEnabled = enabled
+    this.autoInput = NO_INPUT
+    this.driveDtAccumulator = 0
+    this._emitStatus(enabled ? '자동 주행 중' : '수동 조작 모드')
+  }
+
+  /** 사용자 코드를 (재)로드한다. 성공/실패 메시지는 onStatusMessage로 알린다. */
+  loadDriveCode(code) {
+    this._emitStatus('코드 로딩 중...')
+    this.autopilotEnabled = false
+
+    return this.driveRunner
+      .loadCode(code)
+      .then(() => {
+        this._emitStatus('drive(sensor) 로드 완료 - 자동 주행을 켤 수 있어요.')
+      })
+      .catch((err) => {
+        this._emitStatus(`코드 로드 실패: ${err.message}`)
+        throw err
+      })
+  }
+
+  _requestDriveDecision(sensors) {
+    if (this.awaitingDriveResult) return
+    this.awaitingDriveResult = true
+
+    // 누적된 시간을 이번 결정의 dt로 넘기고 초기화한다 (최소 한 프레임 분량은 보장).
+    const driveDt = this.driveDtAccumulator > 0 ? this.driveDtAccumulator : 1 / 60
+    this.driveDtAccumulator = 0
+
+    this.driveRunner
+      .run({
+        front: sensors.front.distance,
+        left: sensors.left.distance,
+        right: sensors.right.distance,
+        rightForward: sensors.rightForward.distance,
+        rear: sensors.rear.distance,
+        dt: driveDt,
+        cellSize: this.maze.cellSize,
+        turnSpeed: this.car.turnSpeed,
+      })
+      .then((result) => {
+        this.autoInput = validateDriveResult(result)
+        if (this.autopilotEnabled) this._emitStatus('자동 주행 중')
+      })
+      .catch((err) => {
+        this.autoInput = NO_INPUT
+        if (this.driveRunner.ready) {
+          // 일시적 오류(잘못된 반환값 등): 자동 주행은 유지하되 메시지만 표시
+          this._emitStatus(`drive(sensor) 오류: ${err.message}`)
+        } else {
+          // Worker가 죽음(무한 루프 타임아웃 등): 자동 주행을 끄고 재로드를 안내해
+          // 매 프레임 같은 오류가 반복되는 것을 막는다.
+          this.stopAutopilot(`${err.message} 자동 주행을 껐어요. "코드 불러오기"로 다시 시작하세요.`)
+        }
+      })
+      .finally(() => {
+        this.awaitingDriveResult = false
+      })
+  }
+
+  /**
+   * 한 프레임을 진행한다. DOM/캔버스에 전혀 의존하지 않으므로 Node 테스트에서도
+   * requestAnimationFrame 없이 직접 호출할 수 있다.
+   *
+   * @param {number} now performance.now()류의 누적 ms 타임스탬프 (RunManager 경과시간 계산용)
+   * @param {number} dt 초 단위 프레임 간격 (호출자가 clamp해서 넘긴다)
+   * @param {{forward?:boolean, backward?:boolean, left?:boolean, right?:boolean}} manualKeyboardState
+   *   자동주행이 꺼져 있을 때 쓰는 수동 조작 입력(키보드 상태)
+   * @returns {{sensors: object, collided: boolean, wasRunning: boolean, justEnded: boolean}}
+   */
+  tick(now, dt, manualKeyboardState) {
+    const { maze, car } = this
+    const sensors = computeSensors(maze, car)
+
+    if (this.autopilotEnabled) {
+      this.driveDtAccumulator += dt // 다음 drive() 호출의 sensor.dt로 넘길 실제 경과 시간을 누적
+      this._requestDriveDecision(sensors) // Worker 응답은 비동기 - 도착하면 다음 프레임부터 반영됨
+    }
+    const input = this.autopilotEnabled
+      ? this.autoInput
+      : toManualInput(manualKeyboardState ?? NO_INPUT, car.turnSpeed, MANUAL_TURN_SPEED)
+
+    const nextPos = car.integrate(input, dt)
+    // 8일차 개선 #3: 원 하나 대신 차체 width/length를 반영한 캡슐 근사로 충돌을 검사한다.
+    // car.angle은 integrate()가 이미 이번 프레임 회전을 반영한 값이라, 다음 위치 기준으로
+    // 캡슐도 새 각도를 쓴다.
+    const collided = checkCarCollision(maze, nextPos.x, nextPos.y, car.angle, car.width, car.length)
+
+    if (collided) {
+      // 연습 주행 중에는 벽에 닿으면 그 자리에서 정지만 한다.
+      // "주행 시작"으로 판정이 진행 중일 때만 충돌이 실제 결과로 기록된다(아래 참고).
+      car.stop()
+    } else {
+      car.applyPosition(nextPos)
+      const last = this.trail[this.trail.length - 1]
+      // 미세한 흔들림까지 다 기록하지 않도록 일정 거리 이상 움직였을 때만 점을 추가
+      if (!last || Math.hypot(car.x - last.x, car.y - last.y) >= 2) {
+        this.trail.push({ x: car.x, y: car.y })
+        if (this.trail.length > MAX_TRAIL_POINTS) this.trail.shift()
+      }
+    }
+
+    // runManager.update() 호출 여부는 "이번 tick 시작 시점"의 isRunning()을 기준으로 한다
+    // (main.js의 원래 frame() 분기와 동일 - update() 자체가 상태를 바꿀 수 있으므로 먼저 캡처).
+    const wasRunning = this.runManager.isRunning()
+    let justEnded = false
+    if (wasRunning) {
+      const reachedGoal = isCarAtGoal(maze, car)
+      justEnded = this.runManager.update({ now, collided, reachedGoal, mode: this.runMode })
+      if (justEnded) this._emitStatus(this.runManager.result.message)
+    }
+
+    return { sensors, collided, wasRunning, justEnded }
+  }
+}

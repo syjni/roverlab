@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { RunManager, RUN_STATUS, RUN_MODE } from '../src/game/RunManager.js'
+
+/**
+ * 개선 요구사항 1(이지/하드 모드) 단위 테스트.
+ * - 벽 통과 차단(car.stop())은 main.js가 모드와 무관하게 항상 처리하므로 여기서는 다루지 않는다.
+ * - 여기서는 RunManager.update()가 mode에 따라 collided를 CRASHED로 판정하는지만 검증한다.
+ */
+
+test('RunManager: mode를 생략하면 기존 동작과 동일하게 collided가 즉시 CRASHED로 판정된다 (하위 호환)', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+  const ended = runManager.update({ now: 100, collided: true, reachedGoal: false })
+  assert.ok(ended)
+  assert.equal(runManager.status, RUN_STATUS.CRASHED)
+})
+
+test('RunManager: 하드 모드에서는 벽에 닿으면 즉시 CRASHED로 끝난다', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+  const ended = runManager.update({ now: 250, collided: true, reachedGoal: false, mode: RUN_MODE.HARD })
+  assert.ok(ended)
+  assert.equal(runManager.status, RUN_STATUS.CRASHED)
+  assert.equal(runManager.result.status, RUN_STATUS.CRASHED)
+})
+
+test('RunManager: 이지 모드에서는 벽에 닿아도 실패 판정을 내리지 않고 계속 RUNNING 상태를 유지한다', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+  const ended = runManager.update({ now: 250, collided: true, reachedGoal: false, mode: RUN_MODE.EASY })
+  assert.equal(ended, false)
+  assert.equal(runManager.status, RUN_STATUS.RUNNING)
+  assert.equal(runManager.result, null)
+})
+
+test('RunManager: 이지 모드에서도 목표 도달 시에는 FINISHED로 끝난다', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+  const ended = runManager.update({ now: 1200, collided: false, reachedGoal: true, mode: RUN_MODE.EASY })
+  assert.ok(ended)
+  assert.equal(runManager.status, RUN_STATUS.FINISHED)
+})
+
+test('RunManager: 이지 모드에서도 시간 제한을 넘기면 TIMEOUT으로 끝난다', () => {
+  const runManager = new RunManager({ timeLimitMs: 1000 })
+  runManager.start(0)
+  // 도중에 여러 번 충돌해도 이지 모드에서는 계속 진행되다가, 결국 시간 초과로 끝난다.
+  assert.equal(runManager.update({ now: 500, collided: true, reachedGoal: false, mode: RUN_MODE.EASY }), false)
+  const ended = runManager.update({ now: 1000, collided: true, reachedGoal: false, mode: RUN_MODE.EASY })
+  assert.ok(ended)
+  assert.equal(runManager.status, RUN_STATUS.TIMEOUT)
+})
+
+test('RunManager: 이지 모드로 계속 충돌하다가 나중에 목표에 도달하면 FINISHED로 끝난다 (충돌은 실패로 누적되지 않음)', () => {
+  const runManager = new RunManager({ timeLimitMs: 60_000 })
+  runManager.start(0)
+  for (let i = 1; i <= 5; i++) {
+    const ended = runManager.update({ now: i * 100, collided: true, reachedGoal: false, mode: RUN_MODE.EASY })
+    assert.equal(ended, false, `${i}번째 충돌에서 끝나면 안 됨`)
+    assert.equal(runManager.status, RUN_STATUS.RUNNING)
+  }
+  const ended = runManager.update({ now: 700, collided: false, reachedGoal: true, mode: RUN_MODE.EASY })
+  assert.ok(ended)
+  assert.equal(runManager.status, RUN_STATUS.FINISHED)
+})
+
+test('RUN_MODE 상수는 easy/hard 두 값을 갖는다', () => {
+  assert.equal(RUN_MODE.EASY, 'easy')
+  assert.equal(RUN_MODE.HARD, 'hard')
+})

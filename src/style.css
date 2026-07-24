@@ -1,0 +1,497 @@
+:root {
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #fff;
+  --border: #e5e4e7;
+  --canvas-bg: #1b1d24;
+  --wall: #2f80ed;
+  --start: #27ae60;
+  --goal: #eb5757;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  font: 16px/145% var(--sans);
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+}
+
+#app {
+  max-width: min(1400px, 95vw);
+  margin: 0 auto;
+  padding: 32px 20px 60px;
+  text-align: left;
+}
+
+header {
+  text-align: center;
+}
+
+header h1 {
+  font-size: 32px;
+  color: var(--text-h);
+  margin: 0 0 8px;
+}
+
+.subtitle {
+  margin: 0 0 28px;
+  color: var(--text);
+}
+
+main {
+  display: flex;
+  justify-content: center;
+}
+
+#maze-canvas {
+  background: var(--canvas-bg);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.controls {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.sensor-hud {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--text);
+}
+
+.sensor-hud strong {
+  color: var(--text-h);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.error-banner {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: rgba(235, 87, 87, 0.12);
+  border: 1px solid var(--goal);
+  color: var(--goal);
+  font-size: 14px;
+  text-align: left;
+}
+
+/*
+ * 패널 공통 스타일 (7일차 UI 정리).
+ * 미로 설정 / 주행 결과 / drive(sensor) 코드, 세 패널 모두 같은 카드 틀을 쓰고
+ * 내부 배치(.*-controls, .*-actions)만 살짝 다르게 재사용한다.
+ */
+.panel {
+  margin: 20px 0;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.panel h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: var(--text-h);
+}
+
+.panel .hint {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.maze-controls,
+.run-controls,
+.code-actions,
+.car-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+/* 차량 설정 패널의 슬라이더 3종 (8일차 개선 #6) */
+.car-sliders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.car-sliders label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+}
+
+.car-sliders input[type='range'] {
+  width: 100%;
+}
+
+.slider-value {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-h);
+}
+
+.code-actions {
+  margin-bottom: 12px;
+}
+
+/* 버튼/셀렉트 공통 스타일 - 패널 안 어디에 있든 동일하게 보이도록 */
+.panel select {
+  font: inherit;
+  margin-left: 6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.panel button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--text-h);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.panel button:hover {
+  opacity: 0.9;
+}
+
+.panel button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/*
+ * 코드 에디터: 실제 입력은 투명하게 만든 <textarea>가 그대로 받고(값/커서/선택 영역 등
+ * 기존 로직은 손 안 대고 그대로 재사용), 그 아래 깔린 <pre><code>에 Prism.js로 하이라이트한
+ * HTML을 렌더링해서 VSCode처럼 색이 입혀진 것처럼 보이게 한다("가짜 에디터" 오버레이 기법).
+ * 두 요소를 같은 grid 셀에 겹쳐서(stretch) 배치하면 rows 속성이나 수동 리사이즈(resize:vertical)
+ * 로 textarea 높이가 바뀔 때도 하이라이트 레이어가 항상 같은 크기로 따라온다.
+ */
+.code-editor {
+  display: grid;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  background: #2d2d2d;
+}
+
+.code-editor-highlight,
+#drive-code {
+  grid-area: 1 / 1;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 2;
+}
+
+.code-editor-highlight {
+  pointer-events: none;
+  overflow: hidden;
+  color: #ccc;
+}
+
+.code-editor-highlight code {
+  font-family: inherit;
+  white-space: inherit;
+}
+
+#drive-code {
+  border: none;
+  border-radius: 0;
+  resize: vertical;
+  background: transparent;
+  color: transparent;
+  caret-color: #fff;
+}
+
+#drive-code::selection {
+  background: rgba(86, 204, 242, 0.35);
+}
+
+.autopilot-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.drive-status {
+  font-size: 13px;
+  color: var(--text);
+  margin: 0;
+}
+
+.run-readout {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--text);
+}
+
+#run-status {
+  color: var(--text-h);
+}
+
+#run-status[data-status='finished'] {
+  color: var(--start);
+}
+
+#run-status[data-status='crashed'] {
+  color: var(--goal);
+}
+
+#run-status[data-status='timeout'] {
+  color: #f2994a;
+}
+
+/* ---- 상단 툴바 (레이아웃 개편) ---- */
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin: 0 0 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.toolbar-mode select {
+  font: inherit;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.toolbar button {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--text-h);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  opacity: 0.9;
+}
+
+.toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toolbar select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- 접이식 설정(미로/차량) ---- */
+.settings-panel {
+  margin: 0 0 20px;
+}
+
+.settings-panel summary {
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+  padding: 4px 0;
+}
+
+.settings-panel .maze-panel,
+.settings-panel .car-panel {
+  margin-top: 16px;
+}
+
+.settings-panel .maze-panel h2,
+.settings-panel .car-panel h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: var(--text-h);
+}
+
+.floor-material-info {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+}
+
+/*
+ * ---- 작업영역: 코드 패널(고정 폭) + 미로(나머지 전부) ----
+ * 이전에는 30fr:70fr처럼 "비율"로 나눴는데, 화면이 넓어져도 미로가 항상 70%로만 제한되고
+ * 반대로 세로 공간이 좁으면(설정 패널이 펼쳐져 있거나 창이 낮으면) 미로가 지나치게
+ * 작아지는 문제가 있었다. 이제는 코드 패널을 "필요한 만큼의 고정 폭(300~380px, 좁으면
+ * 내부 스크롤)"으로 못박고, 남는 가로 공간은 전부 미로 쪽(1fr)에 준다 - 미로의 실제
+ * 표시 크기는 이 가로 공간과 canvasFit.js가 계산하는 세로 공간 중 더 좁은 쪽으로 정해진다
+ * (자세한 계산은 src/ui/canvasFit.js 참고).
+ *
+ * 그리드 트랙에 반드시 minmax(0, ...)를 써야 하는 이유: 트랙을 auto(기본값)로 두면
+ * 자식(캔버스 같은 교체 요소)의 실제 픽셀 크기가 트랙 전체를 강제로 넓혀버려(= min-content
+ * 크기가 커버스 크기만큼 커짐) 화면 밖으로 넘치게 된다.
+ */
+.workspace {
+  position: relative;
+  display: grid;
+  /* 이 트랙 정의는 코드 확장 상태에서도 절대 바꾸지 않는다 - 미로 컬럼(.maze-column) 크기가
+     코드 확장/축소와 무관하게 항상 고정되어야 하기 때문. 확장 시 넓어지는 건 코드 패널을
+     그 위에 오버레이로 띄우는 것뿐, 그리드 트랙 자체는 그대로 유지한다. */
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* 코드/미로 두 컬럼의 그리드 위치를 명시적으로 고정한다. code-panel이 확장 상태에서
+   position:absolute + 폭 확대로 시각적으로만 넓어지고, 아래 그리드 트랙(및 maze-column)
+   배치에는 영향을 주지 않도록 하기 위함. */
+.code-panel {
+  grid-column: 1;
+  margin: 0;
+  min-width: 0;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+  /* 오버레이로 뜰 때 뒤의 미로가 비치지 않도록 불투명 배경을 명시한다(.panel은 기본
+     배경색이 없어 투명했다 - 평소엔 흰 페이지 배경과 겹쳐 안 보이던 문제가, 캔버스 위에
+     뜨는 순간 글자가 미로와 겹쳐 보이는 버그로 드러났다). */
+  background: var(--bg);
+}
+
+.code-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.code-panel .code-panel-header h2 {
+  margin: 0;
+}
+
+#expand-code-btn {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#expand-code-btn:hover {
+  background: var(--border);
+}
+
+.maze-column {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+/*
+ * <main>이 "시뮬레이션 스테이지"다 - canvasFit.js가 매 리사이즈마다 이 요소의 width/height를
+ * 정사각형(min(가로 여유, 세로 여유))으로 직접 지정한다. 정사각형이 아닌(직사각형) 미로가
+ * 들어와도 캔버스가 스테이지보다 작을 수 있으므로, 가로/세로 모두 중앙 정렬한다.
+ * align-self:center는 .maze-column(align-items:stretch)이 기본으로 <main>을 폭 100%로
+ * 늘리는 것을 막고, 스테이지가 부모보다 좁을 때도 수평 중앙에 오도록 한다.
+ */
+.maze-column main {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  align-self: center;
+  min-width: 0;
+}
+
+/*
+ * 확장 버튼(#expand-code-btn) 클릭 시 .workspace에 code-expanded가 토글된다.
+ * 요구사항: 미로/캔버스 크기는 절대 바뀌지 않고(위 grid-template-columns 고정), 코드
+ * 패널만 position:absolute로 정상 흐름에서 빠져나와 더 넓은 폭으로 미로 위에 겹쳐 뜬다.
+ * .maze-column은 grid-column: 2로 고정돼 있어 code-panel이 흐름에서 빠져도 트랙 폭이
+ * 재계산되지 않는다 - 그래서 main.js가 확장 시 캔버스를 다시 그릴 필요조차 없다.
+ */
+@media (min-width: 901px) {
+  .workspace.code-expanded .code-panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: min(760px, 62%);
+    max-height: 100%;
+    overflow-y: auto;
+    z-index: 15;
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.28);
+  }
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .code-panel,
+  .maze-column {
+    grid-column: 1;
+  }
+
+  .toolbar {
+    position: static;
+  }
+}

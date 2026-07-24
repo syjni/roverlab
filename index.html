@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>미로 주행 시뮬레이터</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="error-banner" class="error-banner hidden" role="alert"></div>
+      <header>
+        <h1>미로 주행 시뮬레이터</h1>
+        <p class="subtitle">사용자 코드로 미로를 탈출하는 자율주행 시뮬레이션</p>
+      </header>
+
+      <!-- 상단 툴바: 실행/리셋/모드/상태를 항상 접근 가능하게 고정 배치 -->
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button id="start-run-btn" type="button">주행 시작</button>
+          <button id="reset-run-btn" type="button">리셋</button>
+        </div>
+        <label class="toolbar-group toolbar-mode">
+          모드
+          <select id="run-mode-select">
+            <option value="easy">이지 (충돌해도 실패 아님)</option>
+            <option value="hard">하드 (충돌 시 즉시 실패)</option>
+          </select>
+        </label>
+        <span class="toolbar-group run-readout">
+          <strong id="run-status" data-status="idle">대기 중</strong>
+          · <span id="run-timer">0.00초</span>
+        </span>
+      </div>
+
+      <details class="panel settings-panel">
+        <summary>미로 · 차량 설정</summary>
+
+        <section class="maze-panel">
+          <h2>미로 설정</h2>
+          <div class="maze-controls">
+            <label>
+              모드
+              <select id="maze-mode">
+                <option value="preset">프리셋</option>
+                <option value="random">랜덤 생성</option>
+              </select>
+            </label>
+            <label id="preset-select-wrap">
+              프리셋
+              <select id="preset-select"></select>
+            </label>
+            <label id="size-select-wrap" class="hidden">
+              크기
+              <select id="size-select"></select>
+            </label>
+            <button id="regenerate-btn" type="button" class="hidden">새로 생성</button>
+          </div>
+        </section>
+
+        <section class="car-panel">
+          <h2>차량 설정</h2>
+          <p class="hint">
+            차체 비율/바닥 재질/모터 슬라이더는 언제든 바꿀 수 있고, 자동주행의 90° 회전 계산(sensor.turnSpeed)은
+            항상 최신 값과 맞춰집니다.
+          </p>
+          <div class="car-controls">
+            <label>
+              차체 비율
+              <select id="car-ratio-select"></select>
+            </label>
+            <label>
+              바닥 재질
+              <select id="floor-material-select"></select>
+            </label>
+          </div>
+          <p id="floor-material-info" class="floor-material-info"></p>
+          <div class="car-sliders">
+            <label>
+              모터 힘 <span id="motor-power-value" class="slider-value">100%</span>
+              <input type="range" id="motor-power-slider" min="0.5" max="1.5" step="0.05" value="1" />
+            </label>
+            <label>
+              회전 민감도 <span id="turn-power-value" class="slider-value">100%</span>
+              <input type="range" id="turn-power-slider" min="0.5" max="1.5" step="0.05" value="1" />
+            </label>
+            <label>
+              감속·저항 <span id="drag-value" class="slider-value">100%</span>
+              <input type="range" id="drag-slider" min="0.5" max="1.5" step="0.05" value="1" />
+            </label>
+          </div>
+        </section>
+      </details>
+
+      <!-- 2단 작업영역: 왼쪽 코드(30%) / 오른쪽 미로(70%), 확장 버튼으로 비율 토글 -->
+      <div class="workspace" id="workspace">
+        <section class="panel code-panel">
+          <div class="code-panel-header">
+            <h2>drive(sensor) 코드</h2>
+            <button id="expand-code-btn" type="button" aria-expanded="false" title="코드 영역 넓게 보기">»</button>
+          </div>
+          <p class="hint">
+            sensor = { front, left, right, rightForward, rear, dt, cellSize, turnSpeed }. front/left/right/rightForward/rear는
+            각 방향 벽까지 거리(px), dt는 이번 프레임 간격(초), cellSize는 미로 셀 크기(px), turnSpeed는 차량의 유효
+            각속도(rad/s)예요. { forward, backward, left, right } boolean(+ 선택으로 steer 또는 leftWheel/rightWheel)을
+            반환하세요.
+          </p>
+          <div class="code-actions">
+            <label>
+              예제
+              <select id="example-select"></select>
+            </label>
+            <button id="load-code-btn" type="button">코드 불러오기</button>
+            <label class="autopilot-toggle">
+              <input type="checkbox" id="autopilot-toggle" disabled />
+              자동 주행
+            </label>
+          </div>
+          <div class="code-editor" id="code-editor">
+            <pre class="code-editor-highlight" aria-hidden="true"><code id="drive-code-highlight" class="language-javascript"></code></pre>
+            <textarea id="drive-code" class="code-editor-input" spellcheck="false" rows="12"></textarea>
+          </div>
+          <p id="drive-status" class="drive-status">코드를 불러오면 자동 주행을 켤 수 있어요.</p>
+        </section>
+
+        <section class="maze-column">
+          <main>
+            <canvas id="maze-canvas"></canvas>
+          </main>
+          <p class="controls">방향키 또는 W/A/S/D로 수동 조작 (자동 주행 끄면 사용 가능)</p>
+          <div class="sensor-hud">
+            <span>front <strong id="sensor-front">-</strong></span>
+            <span>left <strong id="sensor-left">-</strong></span>
+            <span>right <strong id="sensor-right">-</strong></span>
+          </div>
+        </section>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
