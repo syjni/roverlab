@@ -8,6 +8,7 @@ import { RUN_STATUS } from '../game/RunManager.js'
 import { SimulationEngine } from '../engine/SimulationEngine.js'
 import { createCanvasFitter } from './canvasFit.js'
 import { createCodeHighlighter } from './codeEditor.js'
+import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
 
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
@@ -113,6 +114,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const engine = new SimulationEngine({ maze: PRESETS[0].build() })
   engine.onStatusMessage = (message) => {
     driveStatus.textContent = message
+    syncAutopilotToggle(autopilotToggle, engine)
   }
   canvasFitter.setMazeSource(() => engine.maze)
 
@@ -254,6 +256,8 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   resetRunBtn.addEventListener('click', () => {
     engine.resetRun()
     if (runModeSelect) runModeSelect.value = engine.runMode
+    syncAutopilotToggle(autopilotToggle, engine)
+    driveStatus.textContent = getResetDriveStatus(engine)
     updateRunUi()
   })
 
