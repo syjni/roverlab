@@ -393,6 +393,7 @@ main {
   grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+  min-height: min(720px, calc(100svh - 32px));
 }
 
 /* 코드/미로 두 컬럼의 그리드 위치를 명시적으로 고정한다. code-panel이 확장 상태에서
@@ -445,6 +446,7 @@ main {
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
+  height: min(720px, calc(100svh - 32px));
 }
 
 /*
@@ -484,11 +486,16 @@ main {
 @media (max-width: 900px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
   }
 
   .code-panel,
   .maze-column {
     grid-column: 1;
+  }
+
+  .maze-column {
+    height: min(560px, calc(100svh - 24px));
   }
 
   .toolbar {

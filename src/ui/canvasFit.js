@@ -19,9 +19,9 @@
  *    곱해서 계산한다 - 고해상도(레티나) 화면에서도 흐릿해지지 않는다.
  *
  * @param {{canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, container: Element,
- *          stage?: Element, belowElements?: Element[], bottomPadding?: number}} options
- *   container: 가로 여유 공간을 재는 기준(.maze-column) - 코드 패널과 무관하게 미로 쪽에
- *     배정된 그리드 트랙의 실제 폭이다.
+ *          stage?: Element, belowElements?: Element[]}} options
+ *   container: CSS가 확보한 시뮬레이션 작업 영역(.maze-column). 캔버스 크기는 이 요소의
+ *     실제 clientWidth/clientHeight만을 기준으로 정한다.
  *   stage: 정사각형 박스로 만들 요소(보통 <main>). 지정하면 width/height를 직접 설정해서
  *     캔버스보다 넓은 스테이지 안에서 중앙 정렬이 가능해진다(직사각형 미로 대비).
  * @returns {{setMazeSource(fn: () => object): void, resize(): void, scheduleResize(): void}}
@@ -62,19 +62,31 @@ export function computeStageLayout({ availableWidth, availableHeight, mazePixelW
   }
 }
 
-export function createCanvasFitter({ canvas, ctx, container, stage, belowElements = [], bottomPadding = 24 }) {
+export function createCanvasFitter({ canvas, ctx, container, stage, belowElements = [] }) {
   let getMaze = () => null
+
+  function getOuterHeight(element) {
+    if (!element) return 0
+
+    const rect = element.getBoundingClientRect()
+    const style = window.getComputedStyle(element)
+    const marginTop = Number.parseFloat(style.marginTop) || 0
+    const marginBottom = Number.parseFloat(style.marginBottom) || 0
+    return rect.height + marginTop + marginBottom
+  }
 
   function resize() {
     const maze = getMaze()
     if (!container || !maze) return
 
     const availableWidth = container.clientWidth
-    if (!availableWidth) return
+    const containerHeight = container.clientHeight
+    if (!availableWidth || !containerHeight) return
 
-    const belowCanvasHeight = belowElements.reduce((sum, el) => sum + (el?.getBoundingClientRect().height ?? 0), 0)
-    const containerTop = container.getBoundingClientRect().top
-    const availableHeight = window.innerHeight - containerTop - belowCanvasHeight - bottomPadding
+    // CSS가 확보한 작업 영역에서 캔버스 아래 UI의 실제 높이와 여백만 제외한다.
+    // 문서에서 container가 아래로 밀려도 viewport 좌표(containerTop)는 크기 계산에 관여하지 않는다.
+    const belowCanvasHeight = belowElements.reduce((sum, element) => sum + getOuterHeight(element), 0)
+    const availableHeight = Math.max(1, containerHeight - belowCanvasHeight)
 
     const layout = computeStageLayout({
       availableWidth,
