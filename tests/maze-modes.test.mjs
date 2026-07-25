@@ -27,9 +27,19 @@ test('랜덤 모드는 크기 선택과 재생성 버튼만 보여준다', () =>
   assert.equal(isMazeFieldHidden('random', 'regenerate'), false)
 })
 
+test('내 미로 모드는 목록 select와 관리 버튼만 보여준다', () => {
+  assert.deepEqual([...getVisibleMazeFields('custom')].sort(), ['custom', 'customManage'])
+  assert.equal(isMazeFieldHidden('custom', 'preset'), true)
+  assert.equal(isMazeFieldHidden('custom', 'size'), true)
+  assert.equal(isMazeFieldHidden('custom', 'regenerate'), true)
+  // 프리셋/랜덤 모드에서는 내 미로 관련 필드가 숨는다.
+  assert.equal(isMazeFieldHidden('preset', 'custom'), true)
+  assert.equal(isMazeFieldHidden('random', 'customManage'), true)
+})
+
 test('모르는 모드 값은 기본 모드로 폴백한다 (필드가 전부 사라지지 않는다)', () => {
-  assert.equal(isKnownMazeMode('custom'), false)
-  assert.equal(normalizeMazeMode('custom'), DEFAULT_MAZE_MODE)
+  assert.equal(isKnownMazeMode('labyrinth'), false)
+  assert.equal(normalizeMazeMode('labyrinth'), DEFAULT_MAZE_MODE)
   assert.equal(normalizeMazeMode(undefined), DEFAULT_MAZE_MODE)
   assert.equal(normalizeMazeMode(''), DEFAULT_MAZE_MODE)
 
@@ -97,9 +107,10 @@ test('핸들러가 빠진 모드가 있으면 마운트 시점에 던진다', ()
 })
 
 test('표에 없는 모드를 배선하면 던진다', () => {
+  // 'custom'은 Phase 3에서 실제 모드가 되었으므로, 여기서는 아직 존재하지 않는 이름을 쓴다.
   assert.throws(
-    () => assertMazeModeCoverage([...MAZE_MODE_IDS, 'custom'], MAZE_FIELDS),
-    /mazeModes.js에 없는 모드: custom/,
+    () => assertMazeModeCoverage([...MAZE_MODE_IDS, 'labyrinth'], MAZE_FIELDS),
+    /mazeModes.js에 없는 모드: labyrinth/,
   )
 })
 

@@ -100,6 +100,7 @@
                 <select id="maze-mode" class="select">
                   <option value="preset">프리셋</option>
                   <option value="random">랜덤 생성</option>
+                  <option value="custom">내 미로</option>
                 </select>
               </label>
               <label class="field" id="preset-select-wrap" for="preset-select">
@@ -116,7 +117,43 @@
                 </span>
                 새 미로 생성
               </button>
-              <p class="field-help">프리셋을 고르거나, 지정한 크기의 미로를 새로 만듭니다.</p>
+              <label class="field hidden" id="custom-maze-select-wrap" for="custom-maze-select">
+                <span class="field-label">저장된 미로</span>
+                <select id="custom-maze-select" class="select"></select>
+              </label>
+              <div class="inline-actions hidden" id="custom-maze-manage" role="group" aria-label="저장된 미로 관리">
+                <button id="rename-maze-btn" class="btn btn-outline" type="button">이름 변경</button>
+                <button id="delete-maze-btn" class="btn btn-outline" type="button">삭제</button>
+              </div>
+              <p class="field-help">프리셋을 고르거나, 지정한 크기의 미로를 새로 만듭니다. 편집해서 저장한 미로는 "내 미로"에서 다시 불러옵니다.</p>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="control-section">
+              <div class="section-head">
+                <h2>미로 도구</h2>
+                <span class="section-note">Maze tools</span>
+              </div>
+              <div class="tool-segment" id="maze-tools" role="group" aria-label="미로 편집 도구">
+                <button class="tool-btn" type="button" data-maze-tool="none" aria-pressed="true">편집 끄기</button>
+                <button class="tool-btn" type="button" data-maze-tool="wall" aria-pressed="false">벽 그리기</button>
+                <button class="tool-btn" type="button" data-maze-tool="erase" aria-pressed="false">벽 지우기</button>
+                <button class="tool-btn" type="button" data-maze-tool="start" aria-pressed="false">출발점</button>
+                <button class="tool-btn" type="button" data-maze-tool="goal" aria-pressed="false">도착점</button>
+              </div>
+              <p class="field-help">
+                도구를 켜고 미로를 클릭하세요. 벽은 클릭한 칸에서 가장 가까운 변이 바뀌고, 미로 바깥
+                경계는 바꿀 수 없습니다. 편집하면 주행 판정이 리셋됩니다.
+              </p>
+              <button id="save-maze-btn" class="btn btn-outline" type="button">
+                <span class="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z" /><path d="M9 4v5h6" /><path d="M8 20v-5h8v5" /></svg>
+                </span>
+                현재 미로 저장
+              </button>
+              <p id="maze-edit-status" class="status-line">편집이 꺼져 있습니다.</p>
+              <ul id="maze-problems" class="problem-list hidden" aria-live="polite"></ul>
             </div>
 
             <hr class="divider" />

@@ -568,6 +568,85 @@ h3 {
   line-height: 1.5;
 }
 
+/* ---- 미로 도구 (편집 도구 세그먼트 · 문제 목록) ---- */
+
+.tool-segment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--tile);
+}
+
+.tool-btn {
+  flex: 1 1 auto;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.tool-btn:hover:not(:disabled) {
+  color: var(--text-h);
+}
+
+.tool-btn[aria-pressed='true'] {
+  background: var(--card);
+  color: var(--text-h);
+  box-shadow: 0 1px 3px rgba(20, 26, 52, 0.1);
+}
+
+.tool-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tool-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.22);
+}
+
+/* 이름 변경 / 삭제처럼 나란히 놓는 보조 버튼 줄 */
+.inline-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.inline-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* 주행을 막는 미로 문제(도착 불가 등) 목록 */
+.problem-list {
+  margin: 0;
+  padding: 9px 11px 9px 26px;
+  border-left: 2px solid var(--danger);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.problem-list li + li {
+  margin-top: 4px;
+}
+
+/* 편집 도구가 켜져 있을 때 캔버스 커서 */
+#maze-canvas[data-editing='true'] {
+  cursor: crosshair;
+}
+
 /* ---- 셀렉트 ---- */
 
 .select {

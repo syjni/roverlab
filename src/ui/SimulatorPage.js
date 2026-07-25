@@ -16,6 +16,19 @@ import { getAlgorithmColor, formatMazeDimensions } from './runHistoryUi.js'
 import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
 import { assertMazeModeCoverage, isMazeFieldHidden, normalizeMazeMode } from './mazeModes.js'
 import {
+  DEFAULT_MAZE_TOOL,
+  MAZE_TOOL_LABEL,
+  applyMazeEdit,
+  assertMazeToolCoverage,
+  canvasPointToMazePoint,
+  describeMazeEdit,
+  describeMazeEditRejection,
+  normalizeMazeTool,
+  resolveMazeEdit,
+} from './mazeEditing.js'
+import { findMazeProblems } from '../maze/mazeValidation.js'
+import { createCustomMazeStore, getSafeLocalStorage, CustomMazeStoreError } from '../maze/customMazeStore.js'
+import {
   SENSOR_STATE_LABEL,
   formatHeading,
   formatSensorDistance,
@@ -173,6 +186,17 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const regenerateBtn = document.querySelector('#regenerate-btn')
   const presetSelectWrap = document.querySelector('#preset-select-wrap')
   const sizeSelectWrap = document.querySelector('#size-select-wrap')
+  const customMazeSelect = document.querySelector('#custom-maze-select')
+  const customMazeSelectWrap = document.querySelector('#custom-maze-select-wrap')
+  const customMazeManage = document.querySelector('#custom-maze-manage')
+  const renameMazeBtn = document.querySelector('#rename-maze-btn')
+  const deleteMazeBtn = document.querySelector('#delete-maze-btn')
+
+  // 미로 도구(편집) 요소
+  const mazeToolButtons = [...document.querySelectorAll('#maze-tools [data-maze-tool]')]
+  const saveMazeBtn = document.querySelector('#save-maze-btn')
+  const mazeEditStatus = document.querySelector('#maze-edit-status')
+  const mazeProblemList = document.querySelector('#maze-problems')
 
   for (const preset of PRESETS) {
     const option = document.createElement('option')
@@ -276,10 +300,22 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    * (1) 미로를 어떻게 만들어 로드할지, (2) RunResult에 어떤 식별자를 남길지만 정의한다.
    * Phase 3의 '내 미로' 모드는 MODE_FIELDS 한 줄 + 아래 핸들러 한 항목으로 추가된다.
    */
+  // 편집해 저장한 미로 목록. localStorage를 쓸 수 없는 환경(시크릿 모드 등)에서는 store가
+  // 인메모리로 동작하고 isPersistent가 false다 - 그 사실은 아래에서 문구로 알린다.
+  const customMazeStore = createCustomMazeStore({ storage: getSafeLocalStorage() })
+
   const mazeFieldElements = {
     preset: presetSelectWrap,
     size: sizeSelectWrap,
     regenerate: regenerateBtn,
+    custom: customMazeSelectWrap,
+    customManage: customMazeManage,
+  }
+
+  /** 지금 '내 미로' select가 가리키는 저장 항목. 없거나 삭제됐으면 null(다른 미로로 대체하지 않는다). */
+  function getSelectedCustomEntry() {
+    if (!customMazeSelect?.value) return null
+    return customMazeStore.get(customMazeSelect.value)
   }
 
   const mazeModeHandlers = {
@@ -297,6 +333,29 @@ export function mountSimulatorPage({ onFatalError } = {}) {
         return { id: `random-${size.id}`, label: size.label }
       },
     },
+    custom: {
+      apply: () => {
+        const entry = getSelectedCustomEntry()
+        if (!entry) {
+          setMazeEditStatus('저장된 미로가 없습니다. 미로를 편집한 뒤 "현재 미로 저장"을 눌러 보세요.')
+          return
+        }
+        const maze = customMazeStore.getMaze(entry.id)
+        if (!maze) {
+          // 저장된 데이터가 손상된 경우. getPresetById처럼 다른 미로로 조용히 대체하지 않는다.
+          setMazeEditStatus(`"${entry.name}"을 불러올 수 없어 목록에서 제외했습니다.`)
+          customMazeStore.remove(entry.id)
+          refreshCustomMazeOptions()
+          return
+        }
+        loadMaze(maze)
+        setMazeEditStatus(`"${entry.name}"을 불러왔습니다.`)
+      },
+      selection: () => {
+        const entry = getSelectedCustomEntry()
+        return entry ? { id: `saved:${entry.id}`, label: entry.name } : { id: 'saved:none', label: '내 미로' }
+      },
+    },
   }
 
   // 모드/필드 표와 위 배선이 갈라졌으면 여기서 바로 터뜨린다. 그냥 두면 normalizeMazeMode가
@@ -307,9 +366,23 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     return normalizeMazeMode(mazeModeSelect.value)
   }
 
+  /*
+   * ---- 편집된 미로의 식별자 ----
+   * select 값만 보면, 프리셋을 편집해도 mazeId가 'practice'로 남는다. 그러면 runHistoryUi의
+   * ★(최소값) 산정과 isDifferentMaze 판정이 **다른 미로를 같은 미로로 묶어** 비교표가 조용히
+   * 틀린 값을 보여준다. 그래서 편집이 한 번이라도 일어나면 `custom:` 접두사와 편집 세대 번호를
+   * 붙여, 편집 전/후 결과가 절대 같은 미로로 묶이지 않게 한다.
+   */
+  /** 지금 엔진에 올라간 미로가 로드 이후 편집됐는지. */
+  let mazeEdited = false
+  /** 편집 세대 번호. 편집을 시작할 때마다 1씩 늘어난다(같은 미로를 두 번 편집하면 다른 id). */
+  let mazeEditSerial = 0
+
   /** 현재 선택된 미로의 식별자/이름. RunResult에 "어떤 미로에서 나온 결과인지" 남기는 용도. */
   function getCurrentMazeSelection() {
-    return mazeModeHandlers[getCurrentMazeMode()].selection()
+    const base = mazeModeHandlers[getCurrentMazeMode()].selection()
+    if (!mazeEdited) return base
+    return { id: `custom:${base.id}#${mazeEditSerial}`, label: `${base.label} (편집)` }
   }
 
   /** 현재 모드에 맞는 미로를 만들어 로드한다. */
@@ -335,10 +408,13 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
   function loadMaze(nextMaze) {
     engine.loadMaze(nextMaze)
+    // 새 미로는 "편집되지 않은 상태"에서 다시 시작한다(mazeId도 접두사 없이 돌아간다).
+    mazeEdited = false
     updateRunUi()
     updateMazeTags()
     refreshTelemetry()
     refreshRunMetrics()
+    renderMazeProblems()
     canvasFitter.resize()
     window.__maze__ = engine.maze
   }
@@ -352,6 +428,235 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   presetSelect.addEventListener('change', applyCurrentMazeMode)
   sizeSelect.addEventListener('change', applyCurrentMazeMode)
   regenerateBtn.addEventListener('click', applyCurrentMazeMode)
+
+  /*
+   * ================= 미로 편집 (Phase 3) =================
+   *
+   * 좌표 계산과 "무엇이 바뀌는지" 판단은 전부 mazeEditing.js(순수 모듈)가 한다. 여기서는
+   * DOM 이벤트를 숫자로 바꿔 넘기고, 결과를 화면 상태에 반영하는 일만 한다.
+   */
+
+  function setMazeEditStatus(message) {
+    if (mazeEditStatus) mazeEditStatus.textContent = message
+  }
+
+  /** 주행을 막는 미로 문제(도착 불가, 출발점 봉쇄 등)를 목록으로 보여준다. */
+  function renderMazeProblems(problems = findMazeProblems(engine.maze)) {
+    // 목록 요소가 없어도 호출부(주행 시작 게이트)가 판단할 수 있게 항상 problems를 돌려준다.
+    if (!mazeProblemList) return problems
+    mazeProblemList.replaceChildren()
+    for (const problem of problems) {
+      const item = document.createElement('li')
+      item.textContent = problem.message
+      mazeProblemList.append(item)
+    }
+    mazeProblemList.classList.toggle('hidden', problems.length === 0)
+    return problems
+  }
+
+  // index.html의 도구 버튼과 MAZE_TOOLS가 갈라졌으면 마운트 시점에 바로 터뜨린다.
+  assertMazeToolCoverage(mazeToolButtons.map((button) => button.dataset.mazeTool))
+
+  let activeTool = DEFAULT_MAZE_TOOL
+
+  function syncToolButtons() {
+    for (const button of mazeToolButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.mazeTool === activeTool))
+    }
+    // 편집 중임을 커서로 알린다(CSS: #maze-canvas[data-editing='true']).
+    canvas.dataset.editing = String(activeTool !== 'none')
+  }
+
+  function setActiveTool(tool) {
+    activeTool = normalizeMazeTool(tool)
+    syncToolButtons()
+    setMazeEditStatus(
+      activeTool === 'none'
+        ? '편집이 꺼져 있습니다.'
+        : `${MAZE_TOOL_LABEL[activeTool]} - 미로를 클릭하세요.`,
+    )
+  }
+
+  for (const button of mazeToolButtons) {
+    button.addEventListener('click', () => setActiveTool(button.dataset.mazeTool))
+  }
+
+  /**
+   * 편집이 실제로 반영된 뒤의 후처리.
+   *
+   * 편집은 "새 실행 경계"다. toggleWall/setStart는 엔진이 들고 있는 그 Maze 인스턴스를 바로
+   * 고치므로, 리셋하지 않으면 (1) 출발점을 옮겨도 차는 옛 위치에 남고 (2) 이전 주행의 결과
+   * 요약과 지표가 지금 미로와 맞지 않는 값으로 화면에 남는다.
+   */
+  function onMazeEdited(edit) {
+    if (!mazeEdited) {
+      mazeEdited = true
+      mazeEditSerial += 1
+    }
+
+    engine.resetRun()
+    if (runModeSelect) runModeSelect.value = engine.runMode // resetRun이 판정 모드를 이지로 되돌린다
+    syncAutopilotToggle(autopilotToggle, engine)
+    updateRunUi()
+    updateMazeTags()
+    refreshTelemetry()
+    refreshRunMetrics()
+
+    const problems = renderMazeProblems()
+    const suffix = problems.length > 0 ? ' 지금은 주행할 수 없는 미로입니다.' : ''
+    setMazeEditStatus(`${describeMazeEdit(edit)}${suffix}`)
+  }
+
+  /*
+   * 클릭 좌표 → 미로 좌표 변환에서 반드시 rect(CSS 픽셀)를 쓴다. canvas.width는 물리 픽셀이라
+   * 레티나에서 2배 어긋난다. 이벤트를 캔버스에만 붙이는 것도 중요하다 - .maze-stage는 정사각형
+   * 스테이지라서 직사각형 미로에서는 캔버스가 그 안에 중앙 정렬되어 offset이 어긋난다.
+   */
+  canvas.addEventListener('pointerdown', (event) => {
+    if (activeTool === 'none') return
+    // 도구 버튼은 실행 중에 disabled지만, 그 사이 클릭이 들어오는 경로를 여기서도 막는다.
+    // 차가 있는 칸에 벽을 세우면 매 프레임 충돌로 영구 정지하고 하드 모드는 즉시 실패한다.
+    if (engine.runManager.isRunning()) {
+      setMazeEditStatus('주행 중에는 미로를 편집할 수 없습니다. 리셋한 뒤 편집하세요.')
+      return
+    }
+
+    const rect = canvas.getBoundingClientRect()
+    const point = canvasPointToMazePoint({
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      rectWidth: rect.width,
+      rectHeight: rect.height,
+      mazePixelWidth: engine.maze.pixelWidth,
+      mazePixelHeight: engine.maze.pixelHeight,
+    })
+    if (!point) return // 코드 탭 등으로 rect가 0인 경우
+
+    const edit = resolveMazeEdit({ maze: engine.maze, tool: activeTool, x: point.x, y: point.y })
+    if (!edit) return // 미로 밖 클릭
+
+    if (edit.type === 'rejected') {
+      setMazeEditStatus(describeMazeEditRejection(edit.reason))
+      return
+    }
+    if (!applyMazeEdit(engine.maze, edit)) {
+      setMazeEditStatus('이미 그 상태입니다 - 바뀐 것이 없습니다.')
+      return
+    }
+
+    onMazeEdited(edit)
+  })
+
+  /*
+   * ---- 저장된 미로 목록 ----
+   */
+  function refreshCustomMazeOptions(selectedId) {
+    if (!customMazeSelect) return
+    const entries = customMazeStore.list()
+    const previous = selectedId ?? customMazeSelect.value
+
+    customMazeSelect.replaceChildren()
+    for (const entry of entries) {
+      const option = document.createElement('option')
+      option.value = entry.id
+      option.textContent = entry.name
+      customMazeSelect.appendChild(option)
+    }
+
+    const isEmpty = entries.length === 0
+    customMazeSelect.disabled = isEmpty
+    if (isEmpty) {
+      const option = document.createElement('option')
+      option.value = ''
+      option.textContent = '저장된 미로가 없습니다'
+      customMazeSelect.appendChild(option)
+    } else if (entries.some((entry) => entry.id === previous)) {
+      customMazeSelect.value = previous
+    }
+
+    if (renameMazeBtn) renameMazeBtn.disabled = isEmpty
+    if (deleteMazeBtn) deleteMazeBtn.disabled = isEmpty
+  }
+
+  customMazeSelect?.addEventListener('change', applyCurrentMazeMode)
+
+  saveMazeBtn?.addEventListener('click', () => {
+    const base = getCurrentMazeSelection()
+    const suggested = window.prompt('저장할 이름을 입력하세요.', base.label)
+    if (suggested === null) return // 취소
+
+    try {
+      const entry = customMazeStore.save({ name: suggested, maze: engine.maze })
+      // 저장된 미로는 이제 "이름이 있는 미로"다. 엔진에 올라간 미로와 내용이 완전히 같으므로
+      // mazeId를 saved:<id>로 확정하고 편집 플래그를 내린다(비교표에서 정확한 식별자가 된다).
+      mazeEdited = false
+      mazeModeSelect.value = 'custom'
+      syncMazeModeFields()
+      refreshCustomMazeOptions(entry.id)
+      updateMazeTags()
+      const notes = []
+      if (!customMazeStore.isPersistent) notes.push('이 브라우저에서는 이번 세션만 유지됩니다')
+      // 주행 불가 미로도 저장은 허용한다(작업 중인 미로를 잃지 않게). 대신 그 사실을 알린다.
+      if (findMazeProblems(engine.maze).length > 0) notes.push('아직 주행할 수 없는 상태입니다')
+      const note = notes.length > 0 ? ` (${notes.join(' · ')})` : ''
+      setMazeEditStatus(`"${entry.name}" 이름으로 저장했습니다.${note}`)
+    } catch (error) {
+      if (error instanceof CustomMazeStoreError) {
+        setMazeEditStatus(error.message)
+        return
+      }
+      // 직렬화 검증 실패(외곽 경계가 열린 미로 등) - 원인을 그대로 보여준다.
+      setMazeEditStatus(`저장할 수 없습니다: ${error.message}`)
+    }
+  })
+
+  renameMazeBtn?.addEventListener('click', () => {
+    const entry = getSelectedCustomEntry()
+    if (!entry) return
+    const nextName = window.prompt('새 이름을 입력하세요.', entry.name)
+    if (nextName === null) return
+
+    try {
+      const renamed = customMazeStore.rename(entry.id, nextName)
+      if (!renamed) {
+        setMazeEditStatus('이미 삭제된 미로입니다.')
+        refreshCustomMazeOptions()
+        return
+      }
+      refreshCustomMazeOptions(renamed.id)
+      updateMazeTags()
+      setMazeEditStatus(`이름을 "${renamed.name}"으로 바꿨습니다.`)
+    } catch (error) {
+      setMazeEditStatus(error.message)
+    }
+  })
+
+  deleteMazeBtn?.addEventListener('click', () => {
+    const entry = getSelectedCustomEntry()
+    if (!entry) return
+    if (!window.confirm(`"${entry.name}"을 삭제할까요? 되돌릴 수 없습니다.`)) return
+
+    try {
+      const wasLoaded = getCurrentMazeMode() === 'custom'
+      customMazeStore.remove(entry.id)
+      // 지금 화면의 미로는 그대로 둔다(삭제 때문에 미로가 갑자기 바뀌면 더 놀랍다). 다만 그
+      // 미로는 이제 어떤 저장 항목에도 대응하지 않으므로 "저장되지 않은 미로"로 표시한다.
+      // 그러지 않으면 select가 가리키는 **다른** 저장 미로의 id로 RunResult가 기록된다.
+      if (wasLoaded && !mazeEdited) {
+        mazeEdited = true
+        mazeEditSerial += 1
+      }
+      refreshCustomMazeOptions()
+      updateMazeTags()
+      setMazeEditStatus(
+        wasLoaded
+          ? `"${entry.name}"을 삭제했습니다. 화면의 미로는 저장되지 않은 상태입니다.`
+          : `"${entry.name}"을 삭제했습니다.`,
+      )
+    } catch (error) {
+      setMazeEditStatus(error.message)
+    }
+  })
 
   const keyboard = createKeyboardInput(window)
 
@@ -384,9 +689,21 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     if (startRunLabel) startRunLabel.textContent = isRunning ? '실행 중' : '주행 시작'
     // 주행 판정 중에는 모드를 바꿀 수 없게 막는다 (중간 변경 방지).
     if (runModeSelect) runModeSelect.disabled = isRunning
+    // 실행 중 편집 금지: 같은 Maze 인스턴스를 즉시 고치므로, 차가 있는 칸에 벽을 세우면
+    // 매 프레임 충돌 판정이 걸려 영구 정지하고(하드 모드는 즉시 실패) 충돌 지표도 부풀어 오른다.
+    for (const button of mazeToolButtons) button.disabled = isRunning
+    if (saveMazeBtn) saveMazeBtn.disabled = isRunning
   }
 
   startRunBtn.addEventListener('click', () => {
+    // 편집으로 도착 불가/출발점 봉쇄가 된 미로는 여기서 막는다. 그대로 시작하면 "왜 안 가는지
+    // 알 수 없는" 시간 초과로 끝나고, 그 결과가 RunHistory에 그대로 쌓인다.
+    const problems = renderMazeProblems()
+    if (problems.length > 0) {
+      setMazeEditStatus(`주행할 수 없는 미로입니다 - ${problems[0].message}`)
+      return
+    }
+
     engine.startRun(performance.now())
     updateRunUi()
     refreshRunMetrics()
@@ -558,11 +875,19 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     requestAnimationFrame(frame)
   }
 
+  refreshCustomMazeOptions() // 저장된 미로 목록을 먼저 채운다(모드 표시/식별자 계산이 이걸 참조한다)
+  syncToolButtons()
   updateRunUi()
   updateFloorMaterialInfo()
   updateAlgorithmTag()
   syncMazeModeFields() // 초기 select 값과 필드 표시 상태를 강제로 일치시킨다(HTML 기본값에 의존하지 않도록)
   updateMazeTags()
+  renderMazeProblems()
+  if (customMazeStore.droppedOnLoad > 0) {
+    setMazeEditStatus(`저장된 미로 ${customMazeStore.droppedOnLoad}개를 읽을 수 없어 목록에서 제외했습니다.`)
+  } else if (!customMazeStore.isPersistent) {
+    setMazeEditStatus('이 브라우저에서는 저장 공간을 쓸 수 없어, 저장한 미로가 이번 세션만 유지됩니다.')
+  }
   syncAddToCompareBtn()
   historyPanel.render()
   refreshTelemetry()

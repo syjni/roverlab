@@ -19,12 +19,16 @@
  */
 
 /** 미로 환경 섹션에 존재하는 조작 필드 전체. */
-export const MAZE_FIELDS = ['preset', 'size', 'regenerate']
+export const MAZE_FIELDS = ['preset', 'size', 'regenerate', 'custom', 'customManage']
 
 /** 모드별로 보여야 할 필드. 여기 없는 필드는 자동으로 숨겨진다. */
 const MODE_FIELDS = {
   preset: ['preset'],
   random: ['size', 'regenerate'],
+  // '내 미로'(편집해서 저장한 미로)는 목록 select와 이름 변경/삭제 버튼을 함께 쓴다.
+  // "현재 미로 저장"은 이 표에 없다 - 프리셋/랜덤 미로를 편집한 뒤에도 저장해야 하므로
+  // 모드와 무관하게 항상 보이는 미로 도구 섹션에 둔다.
+  custom: ['custom', 'customManage'],
 }
 
 /** index.html의 <select id="maze-mode"> option 값과 반드시 일치해야 한다(테스트로 강제). */
