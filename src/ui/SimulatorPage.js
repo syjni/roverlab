@@ -14,6 +14,7 @@ import { createStageTabs } from './stageTabs.js'
 import { createRunHistoryPanel } from './runHistoryPanel.js'
 import { getAlgorithmColor, formatMazeDimensions } from './runHistoryUi.js'
 import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
+import { isMazeFieldHidden, normalizeMazeMode } from './mazeModes.js'
 import {
   SENSOR_STATE_LABEL,
   formatHeading,
@@ -269,14 +270,55 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   dragSlider.addEventListener('input', updateMotorTuning)
   updateMotorTuning()
 
+  /*
+   * ---- 미로 생성 방식(모드) 배선 ----
+   * mazeModes.js의 "모드 -> 보여줄 필드" 표를 그대로 따른다. 여기서는 모드마다
+   * (1) 미로를 어떻게 만들어 로드할지, (2) RunResult에 어떤 식별자를 남길지만 정의한다.
+   * Phase 3의 '내 미로' 모드는 MODE_FIELDS 한 줄 + 아래 핸들러 한 항목으로 추가된다.
+   */
+  const mazeFieldElements = {
+    preset: presetSelectWrap,
+    size: sizeSelectWrap,
+    regenerate: regenerateBtn,
+  }
+
+  const mazeModeHandlers = {
+    preset: {
+      apply: () => loadMaze(getPresetById(presetSelect.value).build()),
+      selection: () => {
+        const preset = getPresetById(presetSelect.value)
+        return { id: preset.id, label: preset.label }
+      },
+    },
+    random: {
+      apply: () => loadMaze(generateDfsMaze(getRandomSizeById(sizeSelect.value))),
+      selection: () => {
+        const size = getRandomSizeById(sizeSelect.value)
+        return { id: `random-${size.id}`, label: size.label }
+      },
+    },
+  }
+
+  function getCurrentMazeMode() {
+    return normalizeMazeMode(mazeModeSelect.value)
+  }
+
   /** 현재 선택된 미로의 식별자/이름. RunResult에 "어떤 미로에서 나온 결과인지" 남기는 용도. */
   function getCurrentMazeSelection() {
-    if (mazeModeSelect.value === 'random') {
-      const size = getRandomSizeById(sizeSelect.value)
-      return { id: `random-${size.id}`, label: size.label }
+    return mazeModeHandlers[getCurrentMazeMode()].selection()
+  }
+
+  /** 현재 모드에 맞는 미로를 만들어 로드한다. */
+  function applyCurrentMazeMode() {
+    mazeModeHandlers[getCurrentMazeMode()].apply()
+  }
+
+  /** 현재 모드에서 쓰지 않는 조작 필드를 숨긴다. */
+  function syncMazeModeFields() {
+    const mode = getCurrentMazeMode()
+    for (const [field, element] of Object.entries(mazeFieldElements)) {
+      element?.classList.toggle('hidden', isMazeFieldHidden(mode, field))
     }
-    const preset = getPresetById(presetSelect.value)
-    return { id: preset.id, label: preset.label }
   }
 
   /** 상단 바 / 캔버스 헤더의 미로 표시를 현재 미로에 맞춘다. */
@@ -297,25 +339,15 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     window.__maze__ = engine.maze
   }
 
-  function applySelectedPreset() {
-    loadMaze(getPresetById(presetSelect.value).build())
-  }
-
-  function applySelectedRandomSize() {
-    loadMaze(generateDfsMaze(getRandomSizeById(sizeSelect.value)))
-  }
-
   mazeModeSelect.addEventListener('change', () => {
-    const isRandom = mazeModeSelect.value === 'random'
-    presetSelectWrap.classList.toggle('hidden', isRandom)
-    sizeSelectWrap.classList.toggle('hidden', !isRandom)
-    regenerateBtn.classList.toggle('hidden', !isRandom)
-    if (isRandom) applySelectedRandomSize()
-    else applySelectedPreset()
+    syncMazeModeFields()
+    applyCurrentMazeMode()
   })
-  presetSelect.addEventListener('change', applySelectedPreset)
-  sizeSelect.addEventListener('change', applySelectedRandomSize)
-  regenerateBtn.addEventListener('click', applySelectedRandomSize)
+  // preset/size/regenerate는 각자의 모드에서만 보이므로, 어느 쪽이 바뀌든 "현재 모드로 다시
+  // 만든다"로 통일할 수 있다(리팩터링 전 동작과 동일).
+  presetSelect.addEventListener('change', applyCurrentMazeMode)
+  sizeSelect.addEventListener('change', applyCurrentMazeMode)
+  regenerateBtn.addEventListener('click', applyCurrentMazeMode)
 
   const keyboard = createKeyboardInput(window)
 
@@ -525,6 +557,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   updateRunUi()
   updateFloorMaterialInfo()
   updateAlgorithmTag()
+  syncMazeModeFields() // 초기 select 값과 필드 표시 상태를 강제로 일치시킨다(HTML 기본값에 의존하지 않도록)
   updateMazeTags()
   syncAddToCompareBtn()
   historyPanel.render()

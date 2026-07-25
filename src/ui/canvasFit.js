@@ -64,6 +64,10 @@ export function computeStageLayout({ availableWidth, availableHeight, mazePixelW
 
 export function createCanvasFitter({ canvas, ctx, container, stage, belowElements = [] }) {
   let getMaze = () => null
+  // 마지막으로 실제 적용된 레이아웃. 캔버스 클릭 -> 미로 좌표 역변환처럼 "지금 화면에 어떤
+  // 배율이 걸려 있는지"를 알아야 하는 쪽이 getLayout()으로 읽는다. 아직 한 번도 크기를
+  // 잡지 못했으면(레이아웃 미확정, 코드 탭이라 스테이지가 display:none 등) null이다.
+  let lastLayout = null
 
   function getOuterHeight(element) {
     if (!element) return 0
@@ -107,6 +111,7 @@ export function createCanvasFitter({ canvas, ctx, container, stage, belowElement
     canvas.height = layout.physicalHeight
     // canvas.width/height 대입은 브라우저가 변환/내용을 리셋하므로, 크기를 바꿀 때마다 다시 설정한다.
     ctx.setTransform(layout.scale, 0, 0, layout.scale, 0, 0)
+    lastLayout = layout
   }
 
   let resizeRaf = null
@@ -127,6 +132,18 @@ export function createCanvasFitter({ canvas, ctx, container, stage, belowElement
     /** 리사이즈 계산 시 "현재 미로"를 가져올 함수를 등록한다(미로가 바뀌어도 항상 최신값 참조). */
     setMazeSource(fn) {
       getMaze = fn
+    },
+    /**
+     * 마지막으로 적용된 레이아웃(computeStageLayout의 반환값)을 돌려준다.
+     * 한 번도 계산되지 않았으면 null - 호출부는 이걸 "지금은 좌표를 믿을 수 없다"는
+     * 신호로 쓰고 그냥 무시하면 된다.
+     *
+     * 주의: 캔버스 클릭 좌표를 미로 좌표로 되돌릴 때는 여기의 cssScale을 쓰거나
+     * canvas.getBoundingClientRect().width로 나눈다. canvas.width는 devicePixelRatio가
+     * 곱해진 "물리 픽셀"이라 레티나 화면에서 2배 어긋난다.
+     */
+    getLayout() {
+      return lastLayout
     },
     resize,
     scheduleResize,
