@@ -56,3 +56,34 @@ export function getVisibleMazeFields(mode) {
 export function isMazeFieldHidden(mode, field) {
   return !getVisibleMazeFields(mode).has(field)
 }
+
+/**
+ * 이 표(MODE_FIELDS / MAZE_FIELDS)와 SimulatorPage의 배선이 갈라지지 않았는지 확인한다.
+ *
+ * 왜 필요한가: 표 기반으로 바꾸면서 "새 모드가 조용히 프리셋으로 떨어지는" 문제는 없앴지만,
+ * 그 자리를 더 나쁜 것이 대체할 수 있다 - MODE_FIELDS와 index.html에만 모드를 추가하고
+ * SimulatorPage의 핸들러 표를 빼먹으면, normalizeMazeMode가 "아는 모드"로 통과시키므로
+ * 폴백이 작동하지 않고 `handlers[mode].selection()`이 렌더 루프 한복판에서 TypeError를 낸다.
+ *
+ * 마운트 시점에 한 번 불러 **바로 그 자리에서** 원인이 분명한 에러로 터뜨린다.
+ *
+ * @param {string[]} handlerModes SimulatorPage가 실제로 배선한 모드 목록
+ * @param {string[]} fieldElementNames SimulatorPage가 실제로 잡아둔 필드 요소 이름 목록
+ * @throws {Error} 어느 한쪽이라도 빠지거나 남으면
+ */
+export function assertMazeModeCoverage(handlerModes, fieldElementNames) {
+  const missingHandlers = MAZE_MODE_IDS.filter((mode) => !handlerModes.includes(mode))
+  const strayHandlers = handlerModes.filter((mode) => !MAZE_MODE_IDS.includes(mode))
+  const missingElements = MAZE_FIELDS.filter((field) => !fieldElementNames.includes(field))
+  const strayElements = fieldElementNames.filter((field) => !MAZE_FIELDS.includes(field))
+
+  const problems = []
+  if (missingHandlers.length) problems.push(`핸들러 없는 모드: ${missingHandlers.join(', ')}`)
+  if (strayHandlers.length) problems.push(`mazeModes.js에 없는 모드: ${strayHandlers.join(', ')}`)
+  if (missingElements.length) problems.push(`요소 없는 필드: ${missingElements.join(', ')}`)
+  if (strayElements.length) problems.push(`MAZE_FIELDS에 없는 필드: ${strayElements.join(', ')}`)
+
+  if (problems.length > 0) {
+    throw new Error(`미로 모드 배선이 mazeModes.js와 어긋났습니다 - ${problems.join(' / ')}`)
+  }
+}

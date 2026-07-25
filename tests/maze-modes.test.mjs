@@ -10,6 +10,7 @@ import {
   normalizeMazeMode,
   getVisibleMazeFields,
   isMazeFieldHidden,
+  assertMazeModeCoverage,
 } from '../src/ui/mazeModes.js'
 
 test('프리셋 모드는 프리셋 선택만 보여준다', () => {
@@ -71,5 +72,41 @@ test('index.html의 #maze-mode option 값과 mazeModes.js의 모드 목록이 �
     htmlModes.slice().sort(),
     MAZE_MODE_IDS.slice().sort(),
     'index.html의 모드와 mazeModes.js의 MODE_FIELDS가 어긋났다 - 한쪽만 고치면 새 모드가 조용히 기본 모드로 떨어진다',
+  )
+})
+
+/*
+ * assertMazeModeCoverage - 표(mazeModes.js)와 배선(SimulatorPage.js)이 갈라지는 것을 막는다.
+ *
+ * MODE_FIELDS와 index.html에만 모드를 추가하고 SimulatorPage의 핸들러 표를 빼먹으면,
+ * normalizeMazeMode가 "아는 모드"로 통과시켜서 폴백이 작동하지 않고
+ * handlers[mode].selection()이 렌더 루프 한복판에서 TypeError를 낸다.
+ * 마운트 시점에 원인이 분명한 에러로 바꿔주는 게 이 함수의 역할이다.
+ */
+test('현재 배선이 모드/필드를 전부 덮으면 통과한다', () => {
+  assert.doesNotThrow(() => assertMazeModeCoverage(MAZE_MODE_IDS, MAZE_FIELDS))
+  // 순서가 달라도 상관없다
+  assert.doesNotThrow(() => assertMazeModeCoverage(MAZE_MODE_IDS.slice().reverse(), MAZE_FIELDS.slice().reverse()))
+})
+
+test('핸들러가 빠진 모드가 있으면 마운트 시점에 던진다', () => {
+  assert.throws(
+    () => assertMazeModeCoverage(['preset'], MAZE_FIELDS),
+    /핸들러 없는 모드: random/,
+  )
+})
+
+test('표에 없는 모드를 배선하면 던진다', () => {
+  assert.throws(
+    () => assertMazeModeCoverage([...MAZE_MODE_IDS, 'custom'], MAZE_FIELDS),
+    /mazeModes.js에 없는 모드: custom/,
+  )
+})
+
+test('필드 요소가 빠지거나 남으면 던진다', () => {
+  assert.throws(() => assertMazeModeCoverage(MAZE_MODE_IDS, ['preset']), /요소 없는 필드/)
+  assert.throws(
+    () => assertMazeModeCoverage(MAZE_MODE_IDS, [...MAZE_FIELDS, 'oops']),
+    /MAZE_FIELDS에 없는 필드: oops/,
   )
 })

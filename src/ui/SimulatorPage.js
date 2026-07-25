@@ -14,7 +14,7 @@ import { createStageTabs } from './stageTabs.js'
 import { createRunHistoryPanel } from './runHistoryPanel.js'
 import { getAlgorithmColor, formatMazeDimensions } from './runHistoryUi.js'
 import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
-import { isMazeFieldHidden, normalizeMazeMode } from './mazeModes.js'
+import { assertMazeModeCoverage, isMazeFieldHidden, normalizeMazeMode } from './mazeModes.js'
 import {
   SENSOR_STATE_LABEL,
   formatHeading,
@@ -298,6 +298,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       },
     },
   }
+
+  // 모드/필드 표와 위 배선이 갈라졌으면 여기서 바로 터뜨린다. 그냥 두면 normalizeMazeMode가
+  // "아는 모드"로 통과시켜서, 나중에 렌더 루프 안에서 원인을 알 수 없는 TypeError가 난다.
+  assertMazeModeCoverage(Object.keys(mazeModeHandlers), Object.keys(mazeFieldElements))
 
   function getCurrentMazeMode() {
     return normalizeMazeMode(mazeModeSelect.value)

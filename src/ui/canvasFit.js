@@ -85,7 +85,13 @@ export function createCanvasFitter({ canvas, ctx, container, stage, belowElement
 
     const availableWidth = container.clientWidth
     const containerHeight = container.clientHeight
-    if (!availableWidth || !containerHeight) return
+    if (!availableWidth || !containerHeight) {
+      // 코드 탭이라 스테이지가 display:none인 경우 등. 여기서 lastLayout을 그대로 두면
+      // getLayout()이 "이전 미로 기준의 낡은 배율"을 유효한 값처럼 돌려주게 된다
+      // (미로를 바꾸면 loadMaze -> resize()가 이 분기로 빠진다). 무효화하는 쪽이 안전하다.
+      lastLayout = null
+      return
+    }
 
     // CSS가 확보한 작업 영역에서 캔버스 아래 UI의 실제 높이와 여백만 제외한다.
     // 문서에서 container가 아래로 밀려도 viewport 좌표(containerTop)는 크기 계산에 관여하지 않는다.
@@ -135,8 +141,10 @@ export function createCanvasFitter({ canvas, ctx, container, stage, belowElement
     },
     /**
      * 마지막으로 적용된 레이아웃(computeStageLayout의 반환값)을 돌려준다.
-     * 한 번도 계산되지 않았으면 null - 호출부는 이걸 "지금은 좌표를 믿을 수 없다"는
-     * 신호로 쓰고 그냥 무시하면 된다.
+     *
+     * null이면 "지금은 좌표를 믿을 수 없다"는 뜻이다 - 아직 한 번도 계산되지 않았거나,
+     * 컨테이너가 화면에서 사라져(코드 탭 등) 마지막 계산이 무효화된 경우. 호출부는 이때
+     * 클릭을 그냥 무시하면 된다. 낡은 배율을 반환하는 일은 없다.
      *
      * 주의: 캔버스 클릭 좌표를 미로 좌표로 되돌릴 때는 여기의 cssScale을 쓰거나
      * canvas.getBoundingClientRect().width로 나눈다. canvas.width는 devicePixelRatio가
