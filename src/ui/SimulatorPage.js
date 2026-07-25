@@ -16,6 +16,7 @@ import {
   formatSensorDistance,
   getSensorState,
 } from './telemetryUi.js'
+import { toRunMetricsView } from './runMetricsUi.js'
 
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
@@ -79,6 +80,23 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const vehicleSpeed = document.querySelector('#vehicle-speed')
   const vehicleHeading = document.querySelector('#vehicle-heading')
   const vehicleControlMode = document.querySelector('#vehicle-control-mode')
+
+  // Run Metrics 표시 요소 (값은 engine.getRunSnapshot()에서만 읽는다)
+  const metricDistance = document.querySelector('#metric-distance')
+  const metricDistancePx = document.querySelector('#metric-distance-px')
+  const metricCollisions = document.querySelector('#metric-collisions')
+  const metricTurns = document.querySelector('#metric-turns')
+  const metricControl = document.querySelector('#metric-control')
+  const metricsSummary = document.querySelector('#metrics-summary')
+  const metricsOutcome = document.querySelector('#metrics-outcome')
+  const metricsSummaryStatus = document.querySelector('#metrics-summary-status')
+  const summaryTime = document.querySelector('#summary-time')
+  const summaryDistance = document.querySelector('#summary-distance')
+  const summaryCollisions = document.querySelector('#summary-collisions')
+  const summaryTurns = document.querySelector('#summary-turns')
+  const summaryControl = document.querySelector('#summary-control')
+  const summaryMode = document.querySelector('#summary-mode')
+  const summaryMaze = document.querySelector('#summary-maze')
 
   const codeInput = document.querySelector('#drive-code')
   const codeHighlighter = createCodeHighlighter({
@@ -216,6 +234,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     engine.loadMaze(nextMaze)
     updateRunUi()
     refreshTelemetry()
+    refreshRunMetrics()
     canvasFitter.resize()
     window.__maze__ = engine.maze
   }
@@ -276,6 +295,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   startRunBtn.addEventListener('click', () => {
     engine.startRun(performance.now())
     updateRunUi()
+    refreshRunMetrics()
   })
 
   resetRunBtn.addEventListener('click', () => {
@@ -285,6 +305,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     driveStatus.textContent = getResetDriveStatus(engine)
     updateRunUi()
     refreshTelemetry()
+    refreshRunMetrics()
   })
 
   // 코드 패널 확장 버튼 (레이아웃 개편): 미로/캔버스 크기는 그대로 두고, 코드 패널만
@@ -331,6 +352,44 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     updateTelemetry(computeSensors(engine.maze, engine.car))
   }
 
+  // Run Metrics: 스냅샷을 한 번 읽어 표시만 갱신한다. 여기서 지표를 다시 계산하지 않고,
+  // engine.metrics 내부에 직접 접근하지도 않는다. 기존 요소의 text/class만 바꾼다.
+  function updateRunMetrics(snapshot) {
+    const view = toRunMetricsView(snapshot)
+
+    setText(metricDistance, view.distanceCells)
+    setText(metricDistancePx, `${view.distancePx} px`)
+    setText(metricCollisions, view.collisions)
+    setText(metricTurns, view.turns)
+    setText(metricControl, view.controlMode)
+
+    if (metricsSummary.dataset.status !== view.status) metricsSummary.dataset.status = view.status
+
+    // 종료(finished/crashed/timeout)에서만 결과 요약을 보여준다. 실행 중/대기 중에는 숨긴다.
+    if (view.isTerminal) {
+      setText(metricsOutcome, view.successText)
+      setText(metricsSummaryStatus, view.statusText)
+      setText(summaryTime, view.elapsed)
+      setText(summaryDistance, `${view.distanceCells} cells`)
+      setText(summaryCollisions, view.collisions)
+      setText(summaryTurns, view.turns)
+      setText(summaryControl, view.controlMode)
+      setText(summaryMode, view.runMode)
+      setText(summaryMaze, view.mazeSize)
+      if (metricsSummary.hidden) {
+        metricsSummary.hidden = false
+        metricsSummary.classList.remove('hidden')
+      }
+    } else if (!metricsSummary.hidden) {
+      metricsSummary.hidden = true
+      metricsSummary.classList.add('hidden')
+    }
+  }
+
+  function refreshRunMetrics() {
+    updateRunMetrics(engine.getRunSnapshot())
+  }
+
   function frame(now) {
     try {
       // 탭 전환 등으로 dt가 비정상적으로 커지는 것을 방지 (최대 50ms로 clamp)
@@ -339,6 +398,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
       const { sensors, wasRunning } = engine.tick(now, dt, keyboard.getState())
       updateTelemetry(sensors)
+      refreshRunMetrics()
 
       if (wasRunning) {
         updateRunUi()
@@ -363,6 +423,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   updateRunUi()
   updateFloorMaterialInfo()
   refreshTelemetry()
+  refreshRunMetrics()
   canvasFitter.resize()
   requestAnimationFrame(frame)
 

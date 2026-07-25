@@ -221,6 +221,64 @@
             </dl>
           </div>
         </section>
+
+        <!--
+          Run Metrics: 센서(현재 무엇을 감지)와 역할을 구분해 "이번 실행이 만들고 있는 결과"를 보여준다.
+          값은 전부 engine.getRunSnapshot()에서만 읽어 표시한다(계산 없음). 실시간 패널 + 종료 요약.
+        -->
+        <section class="run-metrics-hud metrics-panel" aria-labelledby="run-metrics-title">
+          <div class="metrics-heading">
+            <div>
+              <p class="metrics-kicker">RUN METRICS</p>
+              <h2 id="run-metrics-title">주행 지표</h2>
+            </div>
+          </div>
+
+          <div class="metrics-grid" aria-label="주행 성능 지표">
+            <article class="metric-cell">
+              <span class="metric-cell-label">Distance</span>
+              <span class="metric-cell-value">
+                <strong id="metric-distance">0.0</strong><span class="metric-unit">cells</span>
+              </span>
+              <span class="metric-cell-sub" id="metric-distance-px">0.0 px</span>
+            </article>
+            <article class="metric-cell">
+              <span class="metric-cell-label">Collisions</span>
+              <span class="metric-cell-value"><strong id="metric-collisions">0</strong></span>
+            </article>
+            <article class="metric-cell">
+              <span class="metric-cell-label">Turns</span>
+              <span class="metric-cell-value"><strong id="metric-turns">0</strong></span>
+            </article>
+            <article class="metric-cell">
+              <span class="metric-cell-label">Control</span>
+              <span class="metric-cell-value"><strong id="metric-control">—</strong></span>
+            </article>
+          </div>
+
+          <!-- 종료 결과 요약: finished/crashed/timeout일 때만 표시. 모달 없이 미로와 함께 본다. -->
+          <div
+            class="metrics-summary hidden"
+            id="metrics-summary"
+            data-status="idle"
+            aria-live="polite"
+            hidden
+          >
+            <div class="metrics-summary-headline">
+              <span class="metrics-outcome" id="metrics-outcome">결과 없음</span>
+              <span class="metrics-summary-status" id="metrics-summary-status">—</span>
+            </div>
+            <dl class="metrics-summary-grid">
+              <div><dt>시간</dt><dd id="summary-time">0.00초</dd></div>
+              <div><dt>거리</dt><dd id="summary-distance">0.0 cells</dd></div>
+              <div><dt>충돌</dt><dd id="summary-collisions">0</dd></div>
+              <div><dt>회전</dt><dd id="summary-turns">0</dd></div>
+              <div><dt>제어</dt><dd id="summary-control">—</dd></div>
+              <div><dt>모드</dt><dd id="summary-mode">—</dd></div>
+              <div><dt>미로</dt><dd id="summary-maze">—</dd></div>
+            </dl>
+          </div>
+        </section>
       </div>
 
       <details class="panel help-panel">
