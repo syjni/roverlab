@@ -7,7 +7,11 @@ import { validateDriveResult } from '../car/driveContract.js'
 import { DriveRunner } from '../worker/driveRunner.js'
 import { RunManager, RUN_MODE, isCarAtGoal } from '../game/RunManager.js'
 import { RunMetrics } from '../game/RunMetrics.js'
-import { getCarRatioById, DEFAULT_CAR_RATIO_ID } from '../car/carRatioOptions.js'
+import {
+  getCarRatioById,
+  DEFAULT_CAR_RATIO_ID,
+  DEFAULT_CORRIDOR_WIDTH_RATIO,
+} from '../car/carRatioOptions.js'
 
 const NO_INPUT = { forward: false, backward: false, left: false, right: false, steer: 0 }
 
@@ -21,7 +25,10 @@ const NO_INPUT = { forward: false, backward: false, left: false, right: false, s
 // 여유(코너를 도는 동안 필요한 클리어런스)까지 감안해 0.5로 정했다 - 6일차 기준(0.3)보다는
 // 확실히 커지되, 기본 예제들이 출발 직후 바로 갇히지는 않는 값이다. 그래도 차체가 커진 만큼
 // 좁은 통로 회전 시 충돌 빈도는 이전보다 늘어날 수 있다(README 알려진 제한사항 참고).
-const CORRIDOR_WIDTH_RATIO = 0.5
+//
+// 이제 이 값은 "옵션이 따로 지정하지 않았을 때의 기본 차폭"이고, 차체 비율마다 다른 값을 쓸 수
+// 있다(carRatioOptions.js의 widthScale 참고 - 길쭉한 2:1은 좁은 차폭이 필요하다).
+const CORRIDOR_WIDTH_RATIO = DEFAULT_CORRIDOR_WIDTH_RATIO
 
 // 차량이 지나온 경로(trail). 성공 기준 "차량 경로를 화면에서 확인"을 위해 최근 위치를 저장해 옅은 선으로 그린다.
 const MAX_TRAIL_POINTS = 1500
@@ -40,17 +47,27 @@ const MAX_TRAIL_POINTS = 1500
  */
 export class SimulationEngine {
   /**
-   * @param {{maze: import('../maze/Maze.js').Maze, carRatio?: number, driveRunner?: DriveRunner}} options
+   * @param {{maze: import('../maze/Maze.js').Maze, carRatio?: number, widthScale?: number,
+   *          driveRunner?: DriveRunner}} options
+   *   widthScale: 셀 대비 차폭. 차체 비율 옵션이 지정한 값을 그대로 받는다(생략 시 기본 0.5).
    */
-  constructor({ maze, carRatio = getCarRatioById(DEFAULT_CAR_RATIO_ID).ratio, driveRunner = new DriveRunner() } = {}) {
+  constructor({
+    maze,
+    carRatio = getCarRatioById(DEFAULT_CAR_RATIO_ID).ratio,
+    widthScale = getCarRatioById(DEFAULT_CAR_RATIO_ID).widthScale ?? CORRIDOR_WIDTH_RATIO,
+    driveRunner = new DriveRunner(),
+  } = {}) {
     if (!maze) throw new Error('SimulationEngine에는 초기 maze가 필요합니다.')
 
     this.maze = maze
+    // 미로를 교체할 때마다 cellSize에 맞춰 차폭을 다시 계산해야 하므로, 현재 선택된
+    // 셀 대비 차폭을 엔진이 들고 있는다(_resetCarToMazeStart가 이 값을 쓴다).
+    this.corridorWidthRatio = widthScale
     this.car = new Car({
       x: 0,
       y: 0,
       angle: 0,
-      width: maze.cellSize * CORRIDOR_WIDTH_RATIO,
+      width: maze.cellSize * this.corridorWidthRatio,
       carRatio,
     })
     this.runManager = new RunManager()
@@ -88,7 +105,7 @@ export class SimulationEngine {
     // 한다 - 그래야 front-blocked 대응이 없는 사용자 코드도 출발 즉시 전진할 수 있다.
     car.reset(x, y, getStartFacingAngle(maze))
     // 8일차 개선 #4: 미로(cellSize)가 바뀔 때마다 통로 폭 비율에 맞춰 차폭/차체 길이를 재계산한다.
-    car.setWidth(maze.cellSize * CORRIDOR_WIDTH_RATIO)
+    car.setWidth(maze.cellSize * this.corridorWidthRatio)
     this.trail = [{ x, y }]
   }
 
@@ -102,8 +119,21 @@ export class SimulationEngine {
   }
 
   // --- 차량 설정 패널이 위임하는 물리 파라미터 변경 (8일차 개선 #3, #5, #6) ---
-  setCarRatio(ratio) {
+  /**
+   * 차체 비율을 바꾼다. widthScale을 함께 주면 셀 대비 차폭까지 갱신한다 - 길쭉한 비율(2:1)은
+   * 좁은 차폭이 아니면 정지 상태로도 벽에 닿기 때문이다(carRatioOptions.js 참고).
+   * widthScale을 생략하면 지금 쓰던 차폭을 유지하므로, 기존 호출부는 동작이 그대로다.
+   *
+   * @param {number} ratio length/width
+   * @param {number} [widthScale] 셀 대비 차폭
+   */
+  setCarRatio(ratio, widthScale) {
+    if (typeof widthScale === 'number' && Number.isFinite(widthScale) && widthScale > 0) {
+      this.corridorWidthRatio = widthScale
+    }
     this.car.setCarRatio(ratio)
+    // setWidth가 현재 carRatio로 length를 다시 계산하므로 비율을 먼저 반영한 뒤 폭을 준다.
+    this.car.setWidth(this.maze.cellSize * this.corridorWidthRatio)
   }
   setFloorMaterial(material) {
     this.car.setFloorMaterial(material)

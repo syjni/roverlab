@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# 디자인 산출물 아카이브 (대용량 바이너리, git 델타 압축이 안 먹는다)
+*.zip
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -6,9 +6,13 @@ import { FLOOR_MATERIALS, DEFAULT_FLOOR_MATERIAL_ID, getFloorMaterialById } from
 import { createKeyboardInput } from '../input/keyboard.js'
 import { EXAMPLE_ALGORITHMS, getExampleById } from '../examples/exampleAlgorithms.js'
 import { RUN_STATUS } from '../game/RunManager.js'
+import { createRunResult, createSessionRunHistoryStore, isRecordableStatus } from '../game/RunHistory.js'
 import { SimulationEngine } from '../engine/SimulationEngine.js'
 import { createCanvasFitter } from './canvasFit.js'
 import { createCodeHighlighter } from './codeEditor.js'
+import { createStageTabs } from './stageTabs.js'
+import { createRunHistoryPanel } from './runHistoryPanel.js'
+import { getAlgorithmColor, formatMazeDimensions } from './runHistoryUi.js'
 import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
 import {
   SENSOR_STATE_LABEL,
@@ -57,8 +61,11 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     container: mazeStage,
     stage: mazeStage?.querySelector('main') ?? null,
   })
-  // 설정 패널 토글 뒤 반응형 레이아웃이 안정된 프레임에서 캔버스 크기를 한 번 더 확인한다.
-  document.querySelector('.settings-panel')?.addEventListener('toggle', canvasFitter.scheduleResize)
+
+  // 중앙 스테이지 탭(시뮬레이션 ↔ 코드). 코드 탭에 있는 동안 .maze-stage는 display:none이라
+  // clientWidth/Height가 0이 되고 canvasFit이 계산을 건너뛴다 - 캔버스로 돌아오는 순간
+  // 레이아웃이 잡힌 다음 프레임에 크기를 다시 맞춘다.
+  createStageTabs({ onShowCanvas: canvasFitter.scheduleResize })
 
   const sensorMetrics = {
     front: {
@@ -110,10 +117,32 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const driveStatus = document.querySelector('#drive-status')
 
   const startRunBtn = document.querySelector('#start-run-btn')
+  // 버튼 안에 아이콘 <span>이 함께 있으므로 문구는 라벨 요소에만 쓴다(버튼 textContent를 덮으면 아이콘이 지워진다).
+  const startRunLabel = document.querySelector('#start-run-label')
   const resetRunBtn = document.querySelector('#reset-run-btn')
   const runStatusLabel = document.querySelector('#run-status')
   const runTimerLabel = document.querySelector('#run-timer')
   const runModeSelect = document.querySelector('#run-mode-select')
+
+  // 상단 바 / 캔버스 헤더의 "지금 어떤 환경인지" 표시 요소들
+  const envChipLabel = document.querySelector('#env-chip-label')
+  const mazeTag = document.querySelector('#maze-tag')
+  const algoTagLabel = document.querySelector('#algo-tag-label')
+  const algoTagDot = document.querySelector('#algo-tag .algo-dot')
+  const addToCompareBtn = document.querySelector('#add-to-compare-btn')
+  const addToCompareLabel = document.querySelector('#add-to-compare-label')
+
+  // RunHistory: 주행이 끝나면 자동으로 쌓이는 실행 로그 + 사용자가 직접 고른 비교 목록.
+  // 이번 단계 구현체는 "이번 세션 메모리"다(새로고침하면 사라진다). 영속 저장이 필요해지면
+  // 같은 save/list/remove/clear 인터페이스를 구현하는 저장소로 이 두 줄만 교체하면 된다.
+  const EXAMPLE_IDS = EXAMPLE_ALGORITHMS.map((example) => example.id)
+  const historyStore = createSessionRunHistoryStore()
+  const compareStore = createSessionRunHistoryStore()
+  const historyPanel = createRunHistoryPanel({
+    historyStore,
+    compareStore,
+    knownAlgorithmIds: EXAMPLE_IDS,
+  })
 
   for (const example of EXAMPLE_ALGORITHMS) {
     const option = document.createElement('option')
@@ -124,9 +153,17 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   codeInput.value = EXAMPLE_ALGORITHMS[0].code
   codeHighlighter.update()
 
+  /** 캔버스 헤더의 알고리즘 태그(이름 + 구분색)를 현재 선택값에 맞춘다. */
+  function updateAlgorithmTag() {
+    const example = getExampleById(exampleSelect.value)
+    if (algoTagLabel) algoTagLabel.textContent = example.label
+    if (algoTagDot) algoTagDot.style.background = getAlgorithmColor(example.id, EXAMPLE_IDS)
+  }
+
   exampleSelect.addEventListener('change', () => {
     codeInput.value = getExampleById(exampleSelect.value).code
     codeHighlighter.update()
+    updateAlgorithmTag()
   })
 
   const mazeModeSelect = document.querySelector('#maze-mode')
@@ -188,9 +225,11 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
   floorMaterialSelect.value = DEFAULT_FLOOR_MATERIAL_ID
 
-  // 차체 비율(#3): 통로 폭 스케일(#4)은 그대로 두고 length/width 비율만 바꾼다.
+  // 차체 비율(#3): 비율과 함께 그 비율이 요구하는 셀 대비 차폭까지 넘긴다. 길쭉한 2:1은
+  // 기본 차폭이면 차체 길이가 셀을 꽉 채워 정지 상태로도 벽에 닿기 때문이다(carRatioOptions.js).
   carRatioSelect.addEventListener('change', () => {
-    engine.setCarRatio(getCarRatioById(carRatioSelect.value).ratio)
+    const option = getCarRatioById(carRatioSelect.value)
+    engine.setCarRatio(option.ratio, option.widthScale)
   })
 
   // (요구사항 3, 선택) 바닥 재질을 바꿀 때마다 유효 마찰/가속/최고속도/회전 수치를 화면에 노출한다.
@@ -230,9 +269,28 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   dragSlider.addEventListener('input', updateMotorTuning)
   updateMotorTuning()
 
+  /** 현재 선택된 미로의 식별자/이름. RunResult에 "어떤 미로에서 나온 결과인지" 남기는 용도. */
+  function getCurrentMazeSelection() {
+    if (mazeModeSelect.value === 'random') {
+      const size = getRandomSizeById(sizeSelect.value)
+      return { id: `random-${size.id}`, label: size.label }
+    }
+    const preset = getPresetById(presetSelect.value)
+    return { id: preset.id, label: preset.label }
+  }
+
+  /** 상단 바 / 캔버스 헤더의 미로 표시를 현재 미로에 맞춘다. */
+  function updateMazeTags() {
+    const { rows, cols } = engine.maze
+    const dimensions = formatMazeDimensions({ rows, cols })
+    if (mazeTag) mazeTag.textContent = dimensions
+    if (envChipLabel) envChipLabel.textContent = `${getCurrentMazeSelection().label} · ${dimensions}`
+  }
+
   function loadMaze(nextMaze) {
     engine.loadMaze(nextMaze)
     updateRunUi()
+    updateMazeTags()
     refreshTelemetry()
     refreshRunMetrics()
     canvasFitter.resize()
@@ -287,7 +345,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     runTimerLabel.textContent = `${(engine.runManager.elapsedMs / 1000).toFixed(2)}초`
     const isRunning = engine.runManager.isRunning()
     startRunBtn.disabled = isRunning
-    startRunBtn.textContent = isRunning ? '실행 중' : '주행 시작'
+    if (startRunLabel) startRunLabel.textContent = isRunning ? '실행 중' : '주행 시작'
     // 주행 판정 중에는 모드를 바꿀 수 없게 막는다 (중간 변경 방지).
     if (runModeSelect) runModeSelect.disabled = isRunning
   }
@@ -308,19 +366,60 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     refreshRunMetrics()
   })
 
-  // 코드 패널 확장 버튼 (레이아웃 개편): 미로/캔버스 크기는 그대로 두고, 코드 패널만
-  // position:absolute 오버레이로 더 넓게 띄워 미로 위에 겹쳐 보이게 한다(style.css
-  // .workspace.code-expanded .code-panel 참고). 그리드 트랙 자체(30:70)는 바뀌지 않으므로
-  // 캔버스를 다시 계산할 필요가 없다.
-  const expandCodeBtn = document.querySelector('#expand-code-btn')
-  const workspaceEl = document.querySelector('#workspace')
-  let codeExpanded = false
-  expandCodeBtn?.addEventListener('click', () => {
-    codeExpanded = !codeExpanded
-    workspaceEl?.classList.toggle('code-expanded', codeExpanded)
-    expandCodeBtn.setAttribute('aria-expanded', String(codeExpanded))
-    expandCodeBtn.textContent = codeExpanded ? '«' : '»'
-    expandCodeBtn.title = codeExpanded ? '코드 영역 원래대로' : '코드 영역 넓게 보기'
+  /*
+   * ---- RunResult 기록 ----
+   * 주행이 끝나는 "그 순간 한 번"만 기록한다. frame()은 매 프레임 스냅샷을 읽으므로,
+   * 마지막으로 기록한 종료 상태를 기억해 같은 실행이 여러 번 저장되는 것을 막는다.
+   * (리셋하면 status가 idle로 돌아가면서 이 플래그도 함께 풀린다.)
+   */
+  let recordedTerminalStatus = null
+  /** 방금 끝난 주행의 RunResult. "이 결과를 비교에 추가" 버튼이 담는 대상. */
+  let latestRunResult = null
+
+  function syncAddToCompareBtn() {
+    if (!addToCompareBtn) return
+    const inCompare = latestRunResult
+      ? compareStore.list().some((entry) => entry.id === latestRunResult.id)
+      : false
+    addToCompareBtn.disabled = !latestRunResult || inCompare
+    if (addToCompareLabel) {
+      addToCompareLabel.textContent = inCompare ? '비교표에 담았습니다' : '이 결과를 비교에 추가'
+    }
+  }
+
+  function recordRunIfFinished(snapshot) {
+    if (!isRecordableStatus(snapshot.status)) {
+      if (recordedTerminalStatus !== null) {
+        recordedTerminalStatus = null
+        latestRunResult = null
+        syncAddToCompareBtn()
+      }
+      return
+    }
+    if (recordedTerminalStatus === snapshot.status) return
+
+    const example = getExampleById(exampleSelect.value)
+    const maze = getCurrentMazeSelection()
+    const result = createRunResult({
+      snapshot,
+      algorithmId: example.id,
+      algorithmLabel: example.label,
+      mazeId: maze.id,
+      mazeLabel: maze.label,
+    })
+    if (!result) return
+
+    recordedTerminalStatus = snapshot.status
+    latestRunResult = result
+    historyStore.save(result)
+    historyPanel.render()
+    syncAddToCompareBtn()
+  }
+
+  addToCompareBtn?.addEventListener('click', () => {
+    if (!latestRunResult) return
+    historyPanel.addToCompare(latestRunResult)
+    syncAddToCompareBtn()
   })
 
   let lastTime = performance.now()
@@ -387,7 +486,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   function refreshRunMetrics() {
-    updateRunMetrics(engine.getRunSnapshot())
+    // 스냅샷은 한 번만 읽어 "표시"와 "기록"에 같은 값을 쓴다.
+    const snapshot = engine.getRunSnapshot()
+    updateRunMetrics(snapshot)
+    recordRunIfFinished(snapshot)
   }
 
   function frame(now) {
@@ -422,6 +524,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
   updateRunUi()
   updateFloorMaterialInfo()
+  updateAlgorithmTag()
+  updateMazeTags()
+  syncAddToCompareBtn()
+  historyPanel.render()
   refreshTelemetry()
   refreshRunMetrics()
   canvasFitter.resize()

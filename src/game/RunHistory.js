@@ -1,0 +1,131 @@
+/**
+ * RunResult / RunHistory — "이번 실행의 결과"를 비교 가능한 저장 단위로 만드는 모델 레이어.
+ *
+ * 개발 스펙 4-4의 RunResult 스키마를 따르되, 이번 단계에서는 다음 두 필드를 아직 담지 않는다:
+ *   - mazeSnapshot: 미로 직렬화(mazeSerializer)가 들어오는 Phase에서 추가한다.
+ *   - trail: 저장 용량 정책(다운샘플링)이 정해지는 Phase에서 추가한다.
+ * 두 필드가 생겨도 이 파일의 createRunResult에만 값을 얹으면 되도록, 나머지 구조는 스펙과
+ * 동일하게 맞춰두었다.
+ *
+ * 저장소는 `save / list / remove / clear` 인터페이스만 노출한다. 지금 구현체는 "이번 세션
+ * 메모리"이고, 나중에 localStorage(roverlab.runHistory.v1)나 REST로 교체할 때 호출부
+ * (SimulatorPage)는 손대지 않아도 되게 하려는 의도다.
+ *
+ * 이 파일은 DOM과 엔진 어디에도 의존하지 않는다 — 순수 데이터만 다룬다.
+ */
+
+/** 결과가 확정된(기록으로 남길 수 있는) 종료 상태들. */
+export const RECORDABLE_STATUSES = ['finished', 'crashed', 'timeout']
+
+/** 세션 스토어가 유지하는 최대 기록 수. 넘치면 가장 오래된 것부터 버린다. */
+export const DEFAULT_HISTORY_LIMIT = 12
+
+function randomId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function finiteOr(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+/** 기록으로 남길 수 있는 상태인지(= 주행이 끝났는지). */
+export function isRecordableStatus(status) {
+  return RECORDABLE_STATUSES.includes(status)
+}
+
+/**
+ * engine.getRunSnapshot()의 결과 + 실행 당시 선택값(알고리즘/미로)을 합쳐 RunResult를 만든다.
+ *
+ * 지표를 다시 계산하지 않는다 — snapshot에 있는 값을 그대로 옮겨 담기만 한다.
+ * 항상 새 plain object를 반환하므로, 반환값을 나중에 수정해도 snapshot에 영향이 없다.
+ *
+ * @param {{
+ *   snapshot: object,
+ *   algorithmId?: string,
+ *   algorithmLabel?: string,
+ *   mazeId?: string,
+ *   mazeLabel?: string,
+ *   id?: string,
+ *   createdAt?: number,
+ * }} input
+ * @returns {object|null} 종료 상태가 아니면 null (실행 중/대기 중 결과는 기록하지 않는다).
+ */
+export function createRunResult({
+  snapshot,
+  algorithmId = 'unknown',
+  algorithmLabel = '알 수 없는 알고리즘',
+  mazeId = 'unknown',
+  mazeLabel = '',
+  id,
+  createdAt,
+} = {}) {
+  const s = snapshot && typeof snapshot === 'object' ? snapshot : null
+  if (!s || !isRecordableStatus(s.status)) return null
+
+  return {
+    id: id ?? randomId(),
+    createdAt: finiteOr(createdAt, Date.now()),
+    algorithmId,
+    algorithmLabel,
+    mazeId,
+    mazeLabel,
+    status: s.status,
+    success: s.success === true || s.success === false ? s.success : null,
+    runMode: typeof s.runMode === 'string' ? s.runMode : null,
+    controlMode: typeof s.controlMode === 'string' ? s.controlMode : null,
+    elapsedMs: finiteOr(s.elapsedMs, 0),
+    mazeSize: s.mazeSize ? { rows: s.mazeSize.rows, cols: s.mazeSize.cols } : null,
+    metrics: {
+      // 스펙 이름(distanceTraveled = px 누적 이동거리)을 유지하고, UI가 바로 쓰는 셀 환산값을 함께 담는다.
+      distanceTraveled: finiteOr(s.distancePx, 0),
+      distanceCells: finiteOr(s.distanceCells, 0),
+      collisionCount: finiteOr(s.collisions, 0),
+      turnCount: finiteOr(s.turns, 0),
+    },
+  }
+}
+
+/**
+ * 이번 세션 동안만 유지되는 RunHistoryStore 구현체.
+ *
+ * 새로고침하면 사라진다 — 영속 저장(localStorage `roverlab.runHistory.v1`)은 같은
+ * save/list/remove/clear 인터페이스를 구현하는 다른 구현체로 갈아끼우면 된다.
+ *
+ * @param {{limit?: number}} options
+ */
+export function createSessionRunHistoryStore({ limit = DEFAULT_HISTORY_LIMIT } = {}) {
+  /** @type {object[]} 최신 항목이 배열 앞에 온다. */
+  let entries = []
+
+  return {
+    /** 저장하고 저장된 항목을 반환한다. null/비종료 결과는 무시하고 null을 반환한다. */
+    save(result) {
+      if (!result || typeof result !== 'object' || !isRecordableStatus(result.status)) return null
+      entries = [result, ...entries].slice(0, limit)
+      return result
+    },
+
+    /** 최신순 복사본. 호출자가 배열을 수정해도 저장소에는 영향이 없다. */
+    list() {
+      return entries.slice()
+    },
+
+    /** id로 하나 제거. 제거했으면 true. */
+    remove(id) {
+      const before = entries.length
+      entries = entries.filter((entry) => entry.id !== id)
+      return entries.length !== before
+    },
+
+    clear() {
+      entries = []
+    },
+
+    get size() {
+      return entries.length
+    },
+  }
+}

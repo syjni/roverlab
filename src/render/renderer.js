@@ -1,13 +1,17 @@
+/*
+ * 캔버스는 UI에서 유일하게 "다크 네이비"인 집중 표면이다.
+ * 아래 값들은 style.css의 --sim-* 토큰(범례가 같은 색을 쓴다)과 반드시 함께 맞춘다.
+ */
 const COLORS = {
-  background: '#1b1d24',
-  wall: '#2f80ed',
-  start: '#27ae60',
-  goal: '#eb5757',
-  car: '#f2c94c',
+  background: '#151b34',
+  wall: '#4a7bff',
+  start: '#35c193',
+  goal: '#ff8464',
+  car: '#f5c451',
   carNose: '#8a6d1a',
-  sensor: '#56ccf2',
+  sensor: '#4fd8ef',
   sensorDot: '#ffffff',
-  trail: 'rgba(242, 201, 76, 0.45)',
+  trail: 'rgba(245, 196, 81, 0.45)',
 };
 
 /**
