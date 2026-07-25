@@ -102,6 +102,9 @@ export function toRunResultRow(result, knownAlgorithmIds = []) {
  *   더 짧다고 더 좋은 것은 아니기 때문.
  * - 기준 미로는 가장 최근 결과의 미로다. 미로가 다른 행은 isDifferentMaze로 표시해
  *   "같은 조건 비교"가 아님을 UI가 알려줄 수 있게 한다.
+ * - **별표는 기준 미로 행들끼리만 비교한다.** 예전에는 완주한 모든 행에서 최소값을 찾았기
+ *   때문에, 더 쉬운 다른 미로에서 나온 기록이 최소값을 가져가면 그 행에 ★가 붙고 기준 미로의
+ *   진짜 1등에는 안 붙었다. "낮을수록 좋다"는 표시가 조건이 다른 실행끼리 붙으면 거짓말이 된다.
  */
 export function toCompareView(results, knownAlgorithmIds = []) {
   const list = Array.isArray(results) ? results : []
@@ -110,26 +113,32 @@ export function toCompareView(results, knownAlgorithmIds = []) {
   const baselineMazeId = rows.length > 0 ? rows[0].mazeId : null
   const baselineMazeText = rows.length > 0 ? rows[0].mazeText : '—'
 
-  const finished = rows.filter((row) => row.status === 'finished')
+  const isBaseline = (row) => row.mazeId === baselineMazeId
+  // 별표 후보: 기준 미로에서 완주한 행들만.
+  const finished = rows.filter((row) => isBaseline(row) && row.status === 'finished')
   const best = {}
   for (const key of LOWER_IS_BETTER_KEYS) {
     best[key] = finished.length > 0 ? Math.min(...finished.map((row) => row[key])) : null
   }
+  // 완주 결과가 하나뿐이면 별표를 달지 않는다(비교 대상이 없으므로 정보가 없다).
+  const comparable = finished.length > 1
 
   return {
     count: rows.length,
     isEmpty: rows.length === 0,
     baselineMazeText,
-    hasMixedMazes: rows.some((row) => row.mazeId !== baselineMazeId),
-    rows: rows.map((row) => ({
-      ...row,
-      isDifferentMaze: row.mazeId !== baselineMazeId,
-      // 완주 결과가 하나뿐이면 별표를 달지 않는다(비교 대상이 없으므로 정보가 없다).
-      bestElapsed: finished.length > 1 && row.status === 'finished' && row.elapsedMs === best.elapsedMs,
-      bestDistance: finished.length > 1 && row.status === 'finished' && row.distanceCells === best.distanceCells,
-      bestCollisions: finished.length > 1 && row.status === 'finished' && row.collisions === best.collisions,
-      bestTurns: finished.length > 1 && row.status === 'finished' && row.turns === best.turns,
-    })),
+    hasMixedMazes: rows.some((row) => !isBaseline(row)),
+    rows: rows.map((row) => {
+      const scored = comparable && isBaseline(row) && row.status === 'finished'
+      return {
+        ...row,
+        isDifferentMaze: !isBaseline(row),
+        bestElapsed: scored && row.elapsedMs === best.elapsedMs,
+        bestDistance: scored && row.distanceCells === best.distanceCells,
+        bestCollisions: scored && row.collisions === best.collisions,
+        bestTurns: scored && row.turns === best.turns,
+      }
+    }),
   }
 }
 

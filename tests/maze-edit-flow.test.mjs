@@ -151,10 +151,12 @@ test('편집 → 저장 → 새 세션 → 불러오기 → 주행 가능 (Phase
   assert.equal(checkCollision(loaded, spawn.x, spawn.y, radius), false)
 })
 
-test('SimulatorPage가 찾는 모든 #id가 index.html에 존재한다', () => {
-  // 미로 도구/내 미로 UI는 querySelector 문자열 하나만 틀려도 조용히 null이 되고, 기능이
-  // "아무 반응 없음"으로 죽는다(예외도 안 난다). 그 오타를 여기서 잡는다.
-  const source = readFileSync(fileURLToPath(new URL('../src/ui/SimulatorPage.js', import.meta.url)), 'utf8')
+test('DOM을 찾는 모듈들의 모든 #id가 index.html에 존재한다', () => {
+  // 미로 도구/내 미로/비교 패널 UI는 querySelector 문자열 하나만 틀려도 조용히 null이 되고,
+  // 기능이 "아무 반응 없음"으로 죽는다(예외도 안 난다). 그 오타를 여기서 잡는다.
+  const source = ['../src/ui/SimulatorPage.js', '../src/ui/runHistoryPanel.js']
+    .map((path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8'))
+    .join('\n')
   const html = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8')
 
   const queried = [...new Set([...source.matchAll(/querySelector(?:All)?\(['"]#([\w-]+)/g)].map((m) => m[1]))]

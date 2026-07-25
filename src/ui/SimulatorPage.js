@@ -6,7 +6,8 @@ import { FLOOR_MATERIALS, DEFAULT_FLOOR_MATERIAL_ID, getFloorMaterialById } from
 import { createKeyboardInput } from '../input/keyboard.js'
 import { EXAMPLE_ALGORITHMS, getExampleById } from '../examples/exampleAlgorithms.js'
 import { RUN_STATUS } from '../game/RunManager.js'
-import { createRunResult, createSessionRunHistoryStore, isRecordableStatus } from '../game/RunHistory.js'
+import { createRunResult, isRecordableStatus } from '../game/RunHistory.js'
+import { createLocalRunHistoryStore, RUN_HISTORY_KEY, COMPARE_KEY } from '../history/RunHistoryStore.js'
 import { SimulationEngine } from '../engine/SimulationEngine.js'
 import { createCanvasFitter } from './canvasFit.js'
 import { createCodeHighlighter } from './codeEditor.js'
@@ -27,7 +28,10 @@ import {
   resolveMazeEdit,
 } from './mazeEditing.js'
 import { findMazeProblems } from '../maze/mazeValidation.js'
-import { createCustomMazeStore, getSafeLocalStorage, CustomMazeStoreError } from '../maze/customMazeStore.js'
+import { baseIdFromMazeId, buildMazeId, mazeFingerprint } from '../maze/mazeFingerprint.js'
+import { deserializeMaze, serializeMaze } from '../maze/mazeSerializer.js'
+import { createCustomMazeStore, CustomMazeStoreError } from '../maze/customMazeStore.js'
+import { getSafeLocalStorage } from '../history/safeStorage.js'
 import {
   SENSOR_STATE_LABEL,
   formatHeading,
@@ -147,15 +151,19 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const addToCompareLabel = document.querySelector('#add-to-compare-label')
 
   // RunHistory: 주행이 끝나면 자동으로 쌓이는 실행 로그 + 사용자가 직접 고른 비교 목록.
-  // 이번 단계 구현체는 "이번 세션 메모리"다(새로고침하면 사라진다). 영속 저장이 필요해지면
-  // 같은 save/list/remove/clear 인터페이스를 구현하는 저장소로 이 두 줄만 교체하면 된다.
+  // Phase 4에서 localStorage 구현체로 교체했다 - 인터페이스(save/list/remove/clear)가 같아서
+  // 아래 두 줄 말고는 아무것도 바뀌지 않았다. 두 컬렉션은 서로 다른 키를 쓴다(같은 키에 넣으면
+  // 서로를 덮어쓴다).
   const EXAMPLE_IDS = EXAMPLE_ALGORITHMS.map((example) => example.id)
-  const historyStore = createSessionRunHistoryStore()
-  const compareStore = createSessionRunHistoryStore()
+  const historyStorage = getSafeLocalStorage()
+  const historyStore = createLocalRunHistoryStore({ storage: historyStorage, key: RUN_HISTORY_KEY })
+  const compareStore = createLocalRunHistoryStore({ storage: historyStorage, key: COMPARE_KEY })
   const historyPanel = createRunHistoryPanel({
     historyStore,
     compareStore,
     knownAlgorithmIds: EXAMPLE_IDS,
+    // 함수 선언은 호이스팅되므로 여기서 바로 넘길 수 있다(실제 호출은 사용자 클릭 시점).
+    onRerun: (result) => rerunFromResult(result),
   })
 
   for (const example of EXAMPLE_ALGORITHMS) {
@@ -302,7 +310,8 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    */
   // 편집해 저장한 미로 목록. localStorage를 쓸 수 없는 환경(시크릿 모드 등)에서는 store가
   // 인메모리로 동작하고 isPersistent가 false다 - 그 사실은 아래에서 문구로 알린다.
-  const customMazeStore = createCustomMazeStore({ storage: getSafeLocalStorage() })
+  // 저장소 판단은 위에서 한 번만 하고(historyStorage) 세 저장소가 같은 결과를 공유한다.
+  const customMazeStore = createCustomMazeStore({ storage: historyStorage })
 
   const mazeFieldElements = {
     preset: presetSelectWrap,
@@ -367,22 +376,30 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   /*
-   * ---- 편집된 미로의 식별자 ----
-   * select 값만 보면, 프리셋을 편집해도 mazeId가 'practice'로 남는다. 그러면 runHistoryUi의
-   * ★(최소값) 산정과 isDifferentMaze 판정이 **다른 미로를 같은 미로로 묶어** 비교표가 조용히
-   * 틀린 값을 보여준다. 그래서 편집이 한 번이라도 일어나면 `custom:` 접두사와 편집 세대 번호를
-   * 붙여, 편집 전/후 결과가 절대 같은 미로로 묶이지 않게 한다.
+   * ---- 미로 식별자 ----
+   * select 값만으로 id를 만들면 (1) 같은 크기의 서로 다른 랜덤 미로가 id를 공유하고
+   * (2) 프리셋을 편집해도 id가 그대로다. 그러면 runHistoryUi의 ★(최소값) 산정과
+   * isDifferentMaze 판정이 **다른 미로를 같은 미로로 묶어** 비교표가 조용히 틀린 값을 보여준다.
+   * 그래서 실제 미로 레이아웃의 지문을 id에 붙인다(mazeFingerprint.js 참고).
    */
   /** 지금 엔진에 올라간 미로가 로드 이후 편집됐는지. */
   let mazeEdited = false
-  /** 편집 세대 번호. 편집을 시작할 때마다 1씩 늘어난다(같은 미로를 두 번 편집하면 다른 id). */
-  let mazeEditSerial = 0
+  /**
+   * 기록에서 복원한 미로처럼 "지금 select 값으로는 설명되지 않는" 미로의 기준 이름.
+   * null이면 현재 모드의 selection()을 쓴다. 이게 없으면 재실행한 결과가 원래 기록과 다른
+   * mazeId로 남아, 같은 미로인데 비교표에서 "다른 미로"로 갈린다.
+   */
+  let mazeOriginOverride = null
 
   /** 현재 선택된 미로의 식별자/이름. RunResult에 "어떤 미로에서 나온 결과인지" 남기는 용도. */
   function getCurrentMazeSelection() {
-    const base = mazeModeHandlers[getCurrentMazeMode()].selection()
-    if (!mazeEdited) return base
-    return { id: `custom:${base.id}#${mazeEditSerial}`, label: `${base.label} (편집)` }
+    const base = mazeOriginOverride ?? mazeModeHandlers[getCurrentMazeMode()].selection()
+    const fingerprint = mazeFingerprint(engine.maze)
+    return {
+      id: buildMazeId({ baseId: base.id, fingerprint, edited: mazeEdited }),
+      label: mazeEdited ? `${base.label} (편집)` : base.label,
+      fingerprint,
+    }
   }
 
   /** 현재 모드에 맞는 미로를 만들어 로드한다. */
@@ -406,10 +423,17 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     if (envChipLabel) envChipLabel.textContent = `${getCurrentMazeSelection().label} · ${dimensions}`
   }
 
-  function loadMaze(nextMaze) {
+  /**
+   * @param {import('../maze/Maze.js').Maze} nextMaze
+   * @param {{id: string, label: string}|null} origin
+   *   기록에서 복원한 미로처럼 현재 select로 설명되지 않는 미로일 때의 기준 이름.
+   *   모양은 mazeModeHandlers[...].selection()과 같아야 한다.
+   */
+  function loadMaze(nextMaze, origin = null) {
     engine.loadMaze(nextMaze)
     // 새 미로는 "편집되지 않은 상태"에서 다시 시작한다(mazeId도 접두사 없이 돌아간다).
     mazeEdited = false
+    mazeOriginOverride = origin
     updateRunUi()
     updateMazeTags()
     refreshTelemetry()
@@ -489,10 +513,8 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    * 요약과 지표가 지금 미로와 맞지 않는 값으로 화면에 남는다.
    */
   function onMazeEdited(edit) {
-    if (!mazeEdited) {
-      mazeEdited = true
-      mazeEditSerial += 1
-    }
+    // 편집 자체가 지문을 바꾸므로 세대 번호는 따로 세지 않는다(mazeFingerprint.js 참고).
+    mazeEdited = true
 
     engine.resetRun()
     if (runModeSelect) runModeSelect.value = engine.runMode // resetRun이 판정 모드를 이지로 되돌린다
@@ -642,10 +664,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       // 지금 화면의 미로는 그대로 둔다(삭제 때문에 미로가 갑자기 바뀌면 더 놀랍다). 다만 그
       // 미로는 이제 어떤 저장 항목에도 대응하지 않으므로 "저장되지 않은 미로"로 표시한다.
       // 그러지 않으면 select가 가리키는 **다른** 저장 미로의 id로 RunResult가 기록된다.
-      if (wasLoaded && !mazeEdited) {
-        mazeEdited = true
-        mazeEditSerial += 1
-      }
+      if (wasLoaded) mazeEdited = true
       refreshCustomMazeOptions()
       updateMazeTags()
       setMazeEditStatus(
@@ -729,6 +748,18 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   /** 방금 끝난 주행의 RunResult. "이 결과를 비교에 추가" 버튼이 담는 대상. */
   let latestRunResult = null
 
+  /**
+   * 기록용 미로 직렬화. 여기서 예외가 새면 렌더 루프가 showFatalError로 멈춘다 - 기록 하나를
+   * 못 남기는 것과 시뮬레이터가 죽는 것은 비교할 수 없으므로 null로 넘긴다.
+   */
+  function serializeMazeSafely(maze) {
+    try {
+      return serializeMaze(maze)
+    } catch {
+      return null
+    }
+  }
+
   function syncAddToCompareBtn() {
     if (!addToCompareBtn) return
     const inCompare = latestRunResult
@@ -759,6 +790,12 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       algorithmLabel: example.label,
       mazeId: maze.id,
       mazeLabel: maze.label,
+      // 미로는 select 값이 아니라 **엔진에 올라간 그 미로**를 직렬화한다(편집 결과까지 포함).
+      mazeSnapshot: serializeMazeSafely(engine.maze),
+      // engine.trail은 살아 있는 배열이다 - createRunResult가 다운샘플링하며 복사한다.
+      trail: engine.trail,
+      // 예제를 고쳐서 낸 결과도 그대로 재실행할 수 있게 실제 코드를 남긴다.
+      code: codeInput.value,
     })
     if (!result) return
 
@@ -774,6 +811,60 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     historyPanel.addToCompare(latestRunResult)
     syncAddToCompareBtn()
   })
+
+  /*
+   * ---- 기록에서 재실행 ----
+   * 저장된 mazeSnapshot으로 그때의 미로를 복원하고, 그 주행에 쓴 코드를 편집기에 되살린다.
+   * 미로 식별자는 기록의 mazeId에서 지문을 뗀 기준 이름을 그대로 쓴다 - 그래야 재실행 결과가
+   * 원래 기록과 같은 미로로 묶여 비교표에서 나란히 비교된다.
+   */
+  function rerunFromResult(result) {
+    if (!result?.mazeSnapshot) {
+      setMazeEditStatus('이 기록에는 미로 스냅샷이 없어 복원할 수 없습니다.')
+      return
+    }
+
+    let restored = null
+    try {
+      restored = deserializeMaze(result.mazeSnapshot)
+    } catch (error) {
+      // 손상된 스냅샷으로 "비슷한 미로"를 띄우는 대신 명확히 실패를 알린다.
+      setMazeEditStatus(`기록의 미로를 복원할 수 없습니다: ${error.message}`)
+      return
+    }
+
+    // override는 handlers[mode].selection()과 같은 모양({id, label})이어야 한다 -
+    // 모양이 어긋나면 mazeId가 조용히 `unknown#...`이 되어 원래 기록과 다른 미로로 갈린다.
+    loadMaze(restored, {
+      id: baseIdFromMazeId(result.mazeId),
+      label: result.mazeLabel || '기록의 미로',
+    })
+
+    // 알고리즘 선택과 코드를 그때 상태로 되돌린다. 코드 전문이 남아 있으므로 예제를 고쳐서
+    // 낸 결과도 정확히 재현된다(예제 원본으로 덮어쓰지 않는다).
+    if (result.algorithmId && [...exampleSelect.options].some((option) => option.value === result.algorithmId)) {
+      exampleSelect.value = result.algorithmId
+      updateAlgorithmTag()
+    }
+    if (result.code) {
+      codeInput.value = result.code
+      codeHighlighter.update()
+    }
+
+    // 코드를 Worker에 다시 올려야 자동 주행을 켤 수 있다. 실패 메시지는 engine이 표시한다.
+    autopilotToggle.checked = false
+    autopilotToggle.disabled = true
+    engine
+      .loadDriveCode(codeInput.value)
+      .then(() => {
+        autopilotToggle.disabled = false
+      })
+      .catch(() => {})
+
+    setMazeEditStatus(
+      `기록(${result.algorithmLabel})의 미로와 코드를 불러왔습니다. "자동주행"을 켜고 "주행 시작"을 누르세요.`,
+    )
+  }
 
   let lastTime = performance.now()
 

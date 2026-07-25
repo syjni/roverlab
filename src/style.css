@@ -1678,7 +1678,7 @@ h3 {
 
 .compare-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 96px 92px 96px 72px 72px;
+  grid-template-columns: minmax(0, 2fr) 96px 92px 96px 72px 72px 26px;
   align-items: center;
   gap: 10px;
   padding: 11px 6px;
@@ -1745,6 +1745,74 @@ h3 {
   font-size: 9.5px;
 }
 
+/* 비교 패널 헤더 우측: 표/차트 토글 + 개수 칩 */
+.panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.panel-head-actions .tool-segment {
+  padding: 2px;
+}
+
+.panel-head-actions .tool-btn {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.compare-chart-wrap {
+  padding: 4px 16px 12px;
+}
+
+#compare-chart {
+  display: block;
+  width: 100%;
+}
+
+/* 화면에는 안 보이지만 스크린리더는 읽는 텍스트 (표 헤더의 "제거" 등) */
+.sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 비교표 행 제거 버튼 */
+.row-remove {
+  justify-self: end;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.row-remove:hover {
+  border-color: #f2c3ce;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.row-remove:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(194, 64, 90, 0.22);
+}
+
 .compare-num {
   color: var(--text-h);
   font-family: var(--mono);
@@ -1809,7 +1877,7 @@ h3 {
 
 .history-item {
   display: grid;
-  grid-template-columns: 9px minmax(0, 1fr) auto auto;
+  grid-template-columns: 9px minmax(0, 1fr) auto auto auto;
   align-items: center;
   gap: 10px;
   padding: 9px 11px;
@@ -1877,7 +1945,34 @@ h3 {
   cursor: default;
 }
 
-.history-add:focus-visible {
+.history-rerun {
+  padding: 4px 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.history-rerun:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--tile-2);
+}
+
+.history-rerun:disabled {
+  border-color: var(--border);
+  background: var(--tile-2);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.history-add:focus-visible,
+.history-rerun:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.22);
 }
@@ -1964,7 +2059,7 @@ h3 {
   }
 
   .compare-row {
-    grid-template-columns: minmax(0, 1.6fr) 84px 78px 78px 58px 58px;
+    grid-template-columns: minmax(0, 1.6fr) 84px 78px 78px 58px 58px 26px;
     gap: 6px;
   }
 }
@@ -1988,6 +2083,6 @@ h3 {
   }
 
   .compare-row {
-    min-width: 520px;
+    min-width: 548px;
   }
 }

@@ -21,6 +21,11 @@
  */
 
 import { deserializeMaze, serializeMaze } from './mazeSerializer.js'
+// 저장소 접근 판단은 history/safeStorage.js 한 곳에서만 한다. 기존 호출부/테스트가 이 모듈에서
+// 그대로 가져다 쓰던 것을 유지하기 위해 다시 내보낸다.
+import { createMemoryStorage, getSafeLocalStorage } from '../history/safeStorage.js'
+
+export { createMemoryStorage, getSafeLocalStorage }
 
 export const CUSTOM_MAZES_KEY = 'roverlab.customMazes.v1'
 
@@ -33,42 +38,6 @@ export class CustomMazeStoreError extends Error {
   constructor(message, options) {
     super(message, options)
     this.name = 'CustomMazeStoreError'
-  }
-}
-
-/** localStorage와 같은 인터페이스의 인메모리 저장소 (테스트/폴백용). */
-export function createMemoryStorage(initial = {}) {
-  const map = new Map(Object.entries(initial))
-  return {
-    getItem(key) {
-      return map.has(key) ? map.get(key) : null
-    },
-    setItem(key, value) {
-      map.set(key, String(value))
-    },
-    removeItem(key) {
-      map.delete(key)
-    },
-  }
-}
-
-/**
- * 실제 브라우저 localStorage를 "쓸 수 있으면" 돌려준다.
- *
- * 접근 자체가 던지는 환경이 있다(서드파티 쿠키 차단, 사파리 프라이빗 모드의 일부 버전).
- * 그런 곳에서 `localStorage`를 참조하는 순간 SecurityError가 나므로 probe까지 해본다.
- * 쓸 수 없으면 null - 호출부는 인메모리로 폴백하고 "이번 세션만 유지된다"고 알리면 된다.
- */
-export function getSafeLocalStorage() {
-  try {
-    const storage = globalThis.localStorage
-    if (!storage) return null
-    const probeKey = '__roverlab_probe__'
-    storage.setItem(probeKey, '1')
-    storage.removeItem(probeKey)
-    return storage
-  } catch {
-    return null
   }
 }
 
