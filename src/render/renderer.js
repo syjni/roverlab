@@ -1,9 +1,18 @@
 /*
- * 캔버스는 UI에서 유일하게 "다크 네이비"인 집중 표면이다.
+ * 캔버스 바닥은 밝은 쿨그레이다(예전에는 다크 네이비였다).
  * 아래 값들은 style.css의 --sim-* 토큰(범례가 같은 색을 쓴다)과 반드시 함께 맞춘다.
+ *
+ * 왜 CSS 변수를 getComputedStyle로 읽지 않고 하드코딩하는가:
+ * 이 모듈은 DOM 없이 ctx만 받아 동작해서 테스트에서 가짜 ctx로 검증할 수 있다. 여기서
+ * document를 참조하기 시작하면 그 성질이 깨진다. 대신 위 주석의 "함께 맞춘다" 규칙을 지킨다.
+ * (테마 전환을 넣게 되면 그때 색을 인자로 주입받는 형태로 바꾸는 게 맞다.)
+ *
+ * 전경 6종은 다크 바닥 시절의 팔레트를 그대로 유지한다(한 번 어둡게 재조정했다가 되돌렸다).
+ * 예외는 sensorDot 하나 — 예전엔 흰색이었는데 밝은 바닥에서는 완전히 사라진다.
+ * 흰 점이라는 인상은 지키되 링(sensorDotRing)을 둘러서 위치를 읽을 수 있게 했다.
  */
 const COLORS = {
-  background: '#151b34',
+  background: '#eff3f9',
   wall: '#4a7bff',
   start: '#35c193',
   goal: '#ff8464',
@@ -11,6 +20,7 @@ const COLORS = {
   carNose: '#8a6d1a',
   sensor: '#4fd8ef',
   sensorDot: '#ffffff',
+  sensorDotRing: '#1d8ba6',
   trail: 'rgba(245, 196, 81, 0.45)',
 };
 
@@ -157,13 +167,18 @@ export function renderSensors(ctx, car, sensors) {
     drawLine(ctx, car.x, car.y, reading.endX, reading.endY);
   }
 
+  // 흰 점만 찍으면 밝은 쿨그레이 바닥에서 사라진다(대비 1.2:1). 짙은 시안 링을 둘러서
+  // 배경 위에서도, 겹쳐 그려지는 벽선 위에서도 끝점 위치가 읽히게 한다.
   ctx.setLineDash([]);
   ctx.fillStyle = COLORS.sensorDot;
+  ctx.strokeStyle = COLORS.sensorDotRing;
   const dotRadius = Math.max(1, width * 0.1);
+  ctx.lineWidth = Math.max(0.75, dotRadius * 0.45);
   for (const reading of Object.values(sensors)) {
     ctx.beginPath();
     ctx.arc(reading.endX, reading.endY, dotRadius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
 
   ctx.restore();
