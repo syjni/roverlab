@@ -238,11 +238,106 @@ function drive(sensor) {
 }
 `
 
+const OBSTACLE_AVOID_CODE = `// 장애물 회피 (열린 방향 선택, R4): 좌수법/우수법처럼 정해진 손 규칙이 없다.
+// 그때그때 5센서(front/left/right/rightForward/rear)를 보고 반응한다.
+// - 직진 중엔 그냥 전진만 한다(steer 없음). 처음엔 좌우 벽까지 거리 차이(right-left)를
+//   steer로 계속 먹여서 중앙 정렬을 시도했는데, 실측(트레이스)해보니 이 신호는
+//   "통로 안에서의 좌우 위치" 오차이지 "진행 방향(heading)" 오차가 아니라서, 연속
+//   회전으로 계속 피드백하면 수렴하지 않고 한쪽으로 계속 돌아버린다(양쪽 벽이 평행한
+//   직선 구간에서는 이 차이가 애초에 heading 변화에 거의 반응하지 않고, 통로가 갈라지는
+//   지점에 가까워질수록 오히려 그 방향으로 더 돌게 만드는 양의 되먹임이 됐다 - 첫 회전도
+//   가기 전에 30도 넘게 틀어진 채로 코너에 부딪혔다). sensor에 실제 heading이 없어
+//   이 상태를 스스로 감지/보정할 수도 없으므로(계약 확장은 이번 범위 밖), 검증되지
+//   않은 조향으로 회전 정밀도를 해치느니 직진 구간은 축에 그대로 두는 쪽을 택했다.
+// - 회전 자체(90/180도)는 커밋형이다. right-hand-p(steer 기반 연속 조향)도 하드 모드
+//   완주에 실패한 게 R9-2에서 확인돼서, 연속 조향 하나로는 회전 정확도가 저절로
+//   해결되지 않는다. 대신 R9-2에서 고친 패턴 - "회전을 시작하는 프레임도 이미
+//   turnSpeed*dt만큼 회전하므로, 그 프레임분을 개시 즉시 예산에서 선차감한다" -
+//   을 처음부터 적용해 각도 오차 없이 정확히 90/180도에서 멈춘다.
+// - 좌우까지 다 막힌 진짜 막다른 길에서는 rear로 후진 여유를 확인하고, front가 다시
+//   cellSize*0.5(= 셀 중심)에 닿을 때까지만 후진한 뒤 180도로 전환한다. 시간이 아니라
+//   센서로 끊는 이유는 아래 후진 블록 주석 참고. rear 센서를 실제로 쓰는 첫 예제다
+//   (front/rightForward는 right-hand-p가 이미 쓴다).
+// - "반응형"의 차별점은 좌수법/우수법과 달리 고정된 손이 없다는 것: 매 회전마다
+//   rightForward로 조기 감지한 우측 개구부까지 반영해 그때그때 더 열린 쪽을 고른다.
+let turnRemaining = 0
+let turnDir = null
+let reversing = false
+let reverseFrames = 0
+
+function drive(sensor) {
+  const WALL = sensor.cellSize * 0.6
+
+  // 회전 커밋 중: 남은 예산만큼만 steer로 돈다 (마지막 프레임엔 남은 만큼만 부분 회전).
+  if (turnRemaining > 0) {
+    const step = sensor.turnSpeed * sensor.dt
+    const r = Math.min(1, turnRemaining / step)
+    turnRemaining -= step
+    return { steer: turnDir === 'left' ? -r : r }
+  }
+
+  // 후진 커밋 중: 종료를 "시간"이 아니라 "센서"로 판단한다.
+  //
+  // 막다른 길에 들어가면 차가 끝벽 쪽으로 밀린 상태가 되고, 그 자리에서 180도를 돌면
+  // 회전을 마치는 마지막 지점에서 꼬리가 끝벽을 스친다(미로 3종의 막다른 길 36곳 전부
+  // 동일하게 측정됨: 끝벽에 붙은 상태는 항상 실패, 셀 중심은 항상 성공). 즉 후진의
+  // 목적은 탈출이 아니라 "셀 중심 복귀"이고, 필요량은 cellSize/2 - 차체길이/2 뿐이다.
+  //
+  // 셀 중심에서 front는 정확히 cellSize*0.5다(60->30, 36->18, 28->14로 확인). 그래서
+  // 이 값에 닿았는지만 보면 여유 확보를 알 수 있다. 고정 시간(예: 0.3초)으로 후진하면
+  // 이동거리가 바닥 재질·모터 슬라이더 배율에 좌우된다 - 기본값에서 7.4px인데 practice
+  // 미로가 요구하는 양이 7.5px이고, 미끄러운 바닥에서는 5.5px까지 줄어든다. R9-2에서
+  // 고친 "개루프 예산" 함정과 같은 종류이므로 폐루프로 둔다.
+  if (reversing) {
+    reverseFrames++
+    const enoughRoom = sensor.front >= sensor.cellSize * 0.48
+    const rearBlocked = sensor.rear <= WALL
+    // reverseFrames 상한은 안전장치다 - 벽에 걸려 후진이 진행되지 않는 상황에서
+    // 영구히 후진만 반복하지 않도록 2초(120프레임)에서 끊고 회전으로 넘어간다.
+    if (enoughRoom || rearBlocked || reverseFrames > 120) {
+      reversing = false
+      reverseFrames = 0
+      turnDir = 'left'
+      const step = sensor.turnSpeed * sensor.dt
+      turnRemaining = Math.PI - step
+      return { steer: -1 }
+    }
+    return { backward: true }
+  }
+
+  // 전방이 열려 있으면 전진한다.
+  if (sensor.front > WALL) {
+    return { forward: true }
+  }
+
+  // 전방이 막힘: rightForward로 우측 개구부를 조기 감지해 점수에 가산한 뒤,
+  // 좌/우 중 더 열린 쪽으로 90도 회전한다(고정된 선호 방향이 없다).
+  const rightScore = sensor.right + (sensor.rightForward > sensor.cellSize * 1.1 ? sensor.cellSize : 0)
+  const leftScore = sensor.left
+
+  if (sensor.right <= WALL && sensor.left <= WALL) {
+    // 좌우도 다 막힌 진짜 막다른 길: rear로 후진 여유를 확인한다.
+    if (sensor.rear > WALL) {
+      reversing = true
+      reverseFrames = 0
+      return { backward: true }
+    }
+    // 뒤도 막혀 후진조차 불가능한 예외적인 경우 - 그래도 조금이라도 더 열린 쪽으로 돈다(아래로 낙하).
+  }
+
+  turnDir = rightScore >= leftScore ? 'right' : 'left'
+  const step = sensor.turnSpeed * sensor.dt
+  turnRemaining = Math.PI / 2 - step
+  return { steer: turnDir === 'left' ? -1 : 1 }
+}
+`
+
 export const EXAMPLE_ALGORITHMS = [
   { id: 'naive-forward', label: '단순 전진 (베이스라인)', code: NAIVE_FORWARD_CODE },
   { id: 'left-hand', label: '좌수법 (왼손 법칙)', code: LEFT_HAND_CODE },
   { id: 'right-hand', label: '우수법 (오른손 법칙)', code: RIGHT_HAND_CODE },
   { id: 'right-hand-p', label: '우수법 + P제어 (main.c 포팅)', code: RIGHT_HAND_P_CODE },
+  { id: 'obstacle-avoid', label: '장애물 회피 (열린 방향 선택)', code: OBSTACLE_AVOID_CODE },
 ]
 
 export function getExampleById(id) {

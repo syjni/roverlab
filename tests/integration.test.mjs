@@ -120,6 +120,53 @@ test('통합: 기본 예제(단순 전진)는 기본(practice) 미로를 완주�
   assert.equal(result.status, 'finished')
 })
 
+test('통합(R4): 장애물 회피 예제는 practice 미로를 완주한다', () => {
+  // R4 완료 조건: npm run measure에서 최소 1개 미로 완주. 여기서는 그 하드 모드
+  // 시뮬레이션과 동일한 결선(runFullSimulation)으로 practice 미로 완주를 확인한다.
+  const maze = createPresetMaze()
+  const obstacleAvoid = EXAMPLE_ALGORITHMS.find((e) => e.id === 'obstacle-avoid')
+  assert.ok(obstacleAvoid, 'EXAMPLE_ALGORITHMS에 obstacle-avoid가 등록돼 있어야 함')
+  const { result, steps } = runFullSimulation(maze, obstacleAvoid.code, { maxSteps: 2000 })
+  assert.notEqual(result, null, `${steps}스텝 안에 결론이 나야 함`)
+  assert.equal(result.status, 'finished', `practice 미로는 완주해야 함 (got ${result?.status})`)
+})
+
+test('통합(R4): 장애물 회피 예제는 고정된 손 규칙 없이 더 열린 쪽으로 회전한다', () => {
+  const obstacleAvoid = EXAMPLE_ALGORITHMS.find((e) => e.id === 'obstacle-avoid')
+  const cellSize = 60
+  const common = { front: 20, rightForward: 10, rear: 200, dt: 1 / 60, cellSize, turnSpeed: Math.PI * 2.5 }
+
+  // 예제 코드는 turnRemaining/turnDir을 모듈 스코프 클로저에 담아두므로, 시나리오마다
+  // extractDriveFunction을 새로 호출해 독립된 상태에서 첫 판단만 관찰해야 한다
+  // (같은 driveFn 인스턴스를 재사용하면 이전 호출의 회전 커밋 상태가 남아 오염된다).
+
+  // 오른쪽이 더 열려 있으면 우회전(steer 양수)을 커밋한다.
+  const goRight = extractDriveFunction(obstacleAvoid.code)({ ...common, left: 30, right: 90 })
+  assert.ok(goRight.steer > 0, `오른쪽이 더 열리면 steer가 양수여야 함 (got ${goRight.steer})`)
+
+  // 왼쪽이 더 열려 있으면 좌회전(steer 음수)을 커밋한다 - 우수법과 달리 고정된 선호가 없다.
+  const goLeft = extractDriveFunction(obstacleAvoid.code)({ ...common, left: 90, right: 30 })
+  assert.ok(goLeft.steer < 0, `왼쪽이 더 열리면 steer가 음수여야 함 (got ${goLeft.steer})`)
+})
+
+test('통합(R4): 장애물 회피 예제는 사방이 막힌 막다른 길에서 rear 여유를 확인하고 후진한다', () => {
+  const obstacleAvoid = EXAMPLE_ALGORITHMS.find((e) => e.id === 'obstacle-avoid')
+  const driveFn = extractDriveFunction(obstacleAvoid.code)
+  const cellSize = 60
+  // front/left/right 모두 벽 문턱(cellSize*0.6=36) 이하, rear는 뒤로 물러날 여유가 있음.
+  const deadEnd = driveFn({
+    front: 20,
+    left: 20,
+    right: 20,
+    rightForward: 15,
+    rear: 200,
+    dt: 1 / 60,
+    cellSize,
+    turnSpeed: Math.PI * 2.5,
+  })
+  assert.equal(deadEnd.backward, true, `막다른 길이고 뒤에 여유가 있으면 후진해야 함 (got ${JSON.stringify(deadEnd)})`)
+})
+
 test('통합(8일차): 우수법+P제어 예제(main.c 포팅)는 무한 루프/충돌 없이 항상 결론이 난다', () => {
   // 참고: 기존 좌수법/우수법도 이 practice 미로에서 항상 완주하는 것은 아니다(순수 우수법은
   // 루프가 있거나 역방향 분기가 많은 미로에서 오래 헤맬 수 있음 - 단순 반응형 알고리즘의
