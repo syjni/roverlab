@@ -166,10 +166,13 @@ function run(maze, ratio, carRatio, exampleId, maxSteps = 4000) {
     })
     const input = validateDriveResult(raw)
 
-    // 진단: 예제 4종 모두 "회전 커밋 중"에는 {left:true} 또는 {right:true}만 반환하고
-    // forward는 절대 같이 켜지 않는다(exampleAlgorithms.js 참고) - 이 성질을 이용해
-    // driveFn 내부 상태(turnRemaining)를 들여다보지 않고도 "몇 번째 회전인지"를 셀 수 있다.
-    const isTurning = input.left || input.right
+    // 진단: 예제 4종 모두 "회전 커밋 중"에는 forward를 켜지 않고 회전만 한다
+    // (R9-2 이전엔 {left:true}/{right:true}, R9-2 이후엔 {steer:±r}로 표현이 바뀌었다 -
+    // exampleAlgorithms.js 참고). "forward가 꺼진 채 회전 신호(불리언 또는 steer)만 있음"을
+    // 커밋 회전으로 보면, driveFn 내부 상태(turnRemaining)를 들여다보지 않고도 두 표현
+    // 방식 모두에서 "몇 번째 회전인지"를 셀 수 있다. right-hand-p의 P제어 조향(steer +
+    // forward:true 동시)은 회전 커밋이 아니므로 !input.forward 조건으로 제외한다.
+    const isTurning = !input.forward && (input.left || input.right || input.steer !== 0)
     if (isTurning && !wasTurning) turnsCompleted += 1
     wasTurning = isTurning
 
@@ -196,11 +199,13 @@ function run(maze, ratio, carRatio, exampleId, maxSteps = 4000) {
           ? Math.max(0, Math.min(100, ((startDistCells - currentDistCells) / startDistCells) * 100))
           : null
 
+      const angleDeg = ((car.angle * RAD2DEG) % 360 + 360) % 360
       return {
         status: runManager.result.status,
         steps: step,
         cell: { row: cellRow, col: cellCol },
-        angleDeg: ((car.angle * RAD2DEG) % 360 + 360) % 360,
+        angleDeg,
+        axisDeviationDeg: axisDeviation(angleDeg), // R9-2: 실패 직전 각도가 0/90/180/270도 축에서 얼마나 벗어났는지
         turnsCompleted,
         phase: wasTurning ? 'turning' : 'forward',
         wallHit: collided ? wallHit : null,
@@ -219,11 +224,13 @@ function run(maze, ratio, carRatio, exampleId, maxSteps = 4000) {
       ? Math.max(0, Math.min(100, ((startDistCells - currentDistCells) / startDistCells) * 100))
       : null
 
+  const angleDeg = ((car.angle * RAD2DEG) % 360 + 360) % 360
   return {
     status: 'timeout-loop', // RunManager의 60초 제한과 별개인 "스텝 안전망 초과" (사실상 안 나옴, 참고용)
     steps: maxSteps,
     cell: { row: cellRow, col: cellCol },
-    angleDeg: ((car.angle * RAD2DEG) % 360 + 360) % 360,
+    angleDeg,
+    axisDeviationDeg: axisDeviation(angleDeg),
     turnsCompleted,
     phase: wasTurning ? 'turning' : 'forward',
     wallHit: null,
@@ -233,14 +240,23 @@ function run(maze, ratio, carRatio, exampleId, maxSteps = 4000) {
   }
 }
 
-export { run, computeGoalDistanceField, diagnoseCarCollision }
+/** 0/90/180/270도 축에서 이 각도가 얼마나 벗어나 있는지 (R9-2: 회전 각도 오차 검증용). */
+function axisDeviation(angleDeg) {
+  const mod = ((angleDeg % 90) + 90) % 90
+  return Math.min(mod, 90 - mod)
+}
+
+export { run, computeGoalDistanceField, diagnoseCarCollision, axisDeviation }
 
 // ─────────────────────────────────────────────────────────────────────────
-// CLI 진입점: 이 파일을 직접 실행하면 12조합 x ratio 4단계 = 48회를 스윕하고
-// 사람이 읽을 표 + 기계가 읽을 JSON을 함께 stdout에 낸다.
+// CLI 진입점: 이 파일을 직접 실행하면 12조합 x ratio 스윕 회를 돌려 사람이 읽을 표 +
+// 기계가 읽을 JSON을 함께 stdout에 낸다. ratio 목록은 CLI 인자로 덮어쓸 수 있다
+// (예: node scripts/drive-measurement.mjs 0.2,0.25,0.35,0.4,0.45,0.5) - R9-2에서
+// 클리어런스가 남은 요인인지 보려고 낮은 ratio까지 확장해 돌리는 용도.
 // ─────────────────────────────────────────────────────────────────────────
 const isMain = process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').href
 if (isMain) {
+  const ratios = process.argv[2] ? process.argv[2].split(',').map(Number) : [0.35, 0.4, 0.45, 0.5]
   const mazes = {
     practice: createPresetMaze(),
     medium: generateDfsMaze({ rows: 10, cols: 10, cellSize: 36, seed: 20260728 }),
@@ -248,7 +264,7 @@ if (isMain) {
   }
 
   const results = []
-  for (const ratio of [0.35, 0.4, 0.45, 0.5]) {
+  for (const ratio of ratios) {
     console.log(`\n=== ratio=${ratio}, carRatio=1.5 ===`)
     for (const [mazeName, maze] of Object.entries(mazes)) {
       for (const ex of EXAMPLE_ALGORITHMS) {

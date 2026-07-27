@@ -30,15 +30,32 @@ let turnDir = null
 
 function drive(sensor) {
   if (turnRemaining > 0) {
-    turnRemaining -= sensor.turnSpeed * sensor.dt
-    return turnDir === 'left' ? { left: true } : { right: true }
+    // R9-2: 남은 각도가 한 프레임 회전량보다 작을 때 전량 회전을 적용하면 축(0/90/180/270도)을
+    // 지나쳐 버린다. steer(-1~1)는 값에 비례해 회전하므로(Car.integrate: angle += turnSpeed*steer*dt)
+    // 남은 만큼만 돌려 정확히 착지시킨다.
+    //
+    // 기본 설정에서는 이 분기가 실제로 부분 회전을 하지 않는다 - turnSpeed가 2.5π, dt가 1/60이라
+    // 90도가 7.5도씩 정확히 12프레임으로 나눠떨어지기 때문이다. 그래서 R9-2의 실제 원인은
+    // 여기가 아니라 아래 "회전 개시" 지점이었다(측정으로 확인).
+    // 그럼에도 이 보정을 두는 이유: 유효 turnSpeed는 고정값이 아니다. 바닥 재질(turnEfficiency
+    // 0.7~1.05)과 모터 회전 슬라이더가 곱해지므로(Car.updateEffectivePhysics) 실제 앱에서는
+    // 나눠떨어지지 않는 경우가 일반적이고, 그때는 이 분기가 오차를 막는다.
+    const step = sensor.turnSpeed * sensor.dt
+    const r = Math.min(1, turnRemaining / step)
+    turnRemaining -= step
+    return { steer: turnDir === 'left' ? -r : r }
   }
 
   const WALL = sensor.cellSize * 0.6
   if (sensor.front < WALL) {
+    // R9-2: 회전을 "시작하는" 이 프레임도 turnSpeed*dt만큼 실제로 회전한다. 이 프레임의
+    // 회전량을 turnRemaining에서 미리 빼두지 않으면 아래 turnRemaining>0 루프가 도는
+    // Math.PI/2 전체에 이 프레임분이 그대로 더해져 매번 정확히 한 프레임(7.5도)만큼
+    // 초과 회전한다 - 실측(scripts/drive-measurement.mjs 트레이스)으로 확인.
     turnDir = sensor.left > sensor.right ? 'left' : 'right'
-    turnRemaining = Math.PI / 2
-    return turnDir === 'left' ? { left: true } : { right: true }
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI / 2 - step
+    return { steer: turnDir === 'left' ? -1 : 1 }
   }
 
   return { forward: true }
@@ -51,22 +68,39 @@ let turnDir = null
 
 function drive(sensor) {
   if (turnRemaining > 0) {
-    turnRemaining -= sensor.turnSpeed * sensor.dt
-    return turnDir === 'left' ? { left: true } : { right: true }
+    // R9-2: 남은 각도가 한 프레임 회전량보다 작을 때 전량 회전을 적용하면 축(0/90/180/270도)을
+    // 지나쳐 버린다. steer(-1~1)는 값에 비례해 회전하므로(Car.integrate: angle += turnSpeed*steer*dt)
+    // 남은 만큼만 돌려 정확히 착지시킨다.
+    //
+    // 기본 설정에서는 이 분기가 실제로 부분 회전을 하지 않는다 - turnSpeed가 2.5π, dt가 1/60이라
+    // 90도가 7.5도씩 정확히 12프레임으로 나눠떨어지기 때문이다. 그래서 R9-2의 실제 원인은
+    // 여기가 아니라 아래 "회전 개시" 지점이었다(측정으로 확인).
+    // 그럼에도 이 보정을 두는 이유: 유효 turnSpeed는 고정값이 아니다. 바닥 재질(turnEfficiency
+    // 0.7~1.05)과 모터 회전 슬라이더가 곱해지므로(Car.updateEffectivePhysics) 실제 앱에서는
+    // 나눠떨어지지 않는 경우가 일반적이고, 그때는 이 분기가 오차를 막는다.
+    const step = sensor.turnSpeed * sensor.dt
+    const r = Math.min(1, turnRemaining / step)
+    turnRemaining -= step
+    return { steer: turnDir === 'left' ? -r : r }
   }
 
   const WALL = sensor.cellSize * 0.6
   const OPEN = sensor.cellSize * 1.3
 
   if (sensor.left > OPEN) {
+    // R9-2: 초기화 프레임분을 미리 빼서 총 회전을 정확히 90도로 맞춘다.
     turnDir = 'left'
-    turnRemaining = Math.PI / 2
-    return { left: true }
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI / 2 - step
+    return { steer: -1 }
   }
   if (sensor.front < WALL) {
+    // R9-2: 회전 초기화 프레임의 회전량을 미리 빼서 총 회전이 정확히 90도가 되게 한다
+    // (naive-forward와 같은 이유 - scripts/drive-measurement.mjs 트레이스로 실측 확인).
     turnDir = sensor.left > sensor.right ? 'left' : 'right'
-    turnRemaining = Math.PI / 2
-    return turnDir === 'left' ? { left: true } : { right: true }
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI / 2 - step
+    return { steer: turnDir === 'left' ? -1 : 1 }
   }
   return { forward: true }
 }
@@ -78,22 +112,39 @@ let turnDir = null
 
 function drive(sensor) {
   if (turnRemaining > 0) {
-    turnRemaining -= sensor.turnSpeed * sensor.dt
-    return turnDir === 'left' ? { left: true } : { right: true }
+    // R9-2: 남은 각도가 한 프레임 회전량보다 작을 때 전량 회전을 적용하면 축(0/90/180/270도)을
+    // 지나쳐 버린다. steer(-1~1)는 값에 비례해 회전하므로(Car.integrate: angle += turnSpeed*steer*dt)
+    // 남은 만큼만 돌려 정확히 착지시킨다.
+    //
+    // 기본 설정에서는 이 분기가 실제로 부분 회전을 하지 않는다 - turnSpeed가 2.5π, dt가 1/60이라
+    // 90도가 7.5도씩 정확히 12프레임으로 나눠떨어지기 때문이다. 그래서 R9-2의 실제 원인은
+    // 여기가 아니라 아래 "회전 개시" 지점이었다(측정으로 확인).
+    // 그럼에도 이 보정을 두는 이유: 유효 turnSpeed는 고정값이 아니다. 바닥 재질(turnEfficiency
+    // 0.7~1.05)과 모터 회전 슬라이더가 곱해지므로(Car.updateEffectivePhysics) 실제 앱에서는
+    // 나눠떨어지지 않는 경우가 일반적이고, 그때는 이 분기가 오차를 막는다.
+    const step = sensor.turnSpeed * sensor.dt
+    const r = Math.min(1, turnRemaining / step)
+    turnRemaining -= step
+    return { steer: turnDir === 'left' ? -r : r }
   }
 
   const WALL = sensor.cellSize * 0.6
   const OPEN = sensor.cellSize * 1.3
 
   if (sensor.right > OPEN) {
+    // R9-2: 초기화 프레임분을 미리 빼서 총 회전을 정확히 90도로 맞춘다.
     turnDir = 'right'
-    turnRemaining = Math.PI / 2
-    return { right: true }
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI / 2 - step
+    return { steer: 1 }
   }
   if (sensor.front < WALL) {
+    // R9-2: 회전 초기화 프레임의 회전량을 미리 빼서 총 회전이 정확히 90도가 되게 한다
+    // (naive-forward와 같은 이유 - scripts/drive-measurement.mjs 트레이스로 실측 확인).
     turnDir = sensor.left > sensor.right ? 'left' : 'right'
-    turnRemaining = Math.PI / 2
-    return turnDir === 'left' ? { left: true } : { right: true }
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI / 2 - step
+    return { steer: turnDir === 'left' ? -1 : 1 }
   }
   return { forward: true }
 }
@@ -134,9 +185,13 @@ function drive(sensor) {
 
   // 회전을 시작했으면 (커밋한 각도만큼) 다 돌 때까지는 다른 판단을 하지 않는다.
   if (turnRemaining > 0) {
-    turnRemaining -= sensor.turnSpeed * sensor.dt
+    // R9-2: 이 예제도 같은 잔여 오차가 있었다(마지막 프레임 전량 회전 -> 축에서 어긋남).
+    // 나머지 3종과 동일하게 마지막 프레임만 steer로 부분 회전한다.
+    const step = sensor.turnSpeed * sensor.dt
+    const r = Math.min(1, turnRemaining / step)
+    turnRemaining -= step
     if (turnRemaining <= 0) forwardBurstRemaining = 0.3
-    return turnDir === 'left' ? { left: true } : { right: true }
+    return { steer: turnDir === 'left' ? -r : r }
   }
 
   // 회전 직후: 코너/막다른 길을 확실히 벗어날 때까지는 새 회전 판단을 미루고,
@@ -153,9 +208,11 @@ function drive(sensor) {
   const rightOpen = sensor.right > OPEN || sensor.rightForward > sensor.cellSize * 1.1
 
   if (rightOpen) {
+    // R9-2: 초기화 프레임분을 미리 빼서 총 회전을 정확히 90도로 맞춘다.
     turnDir = 'right'
-    turnRemaining = Math.PI / 2
-    return { right: true }
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI / 2 - step
+    return { steer: 1 }
   }
 
   if (sensor.front > WALL) {
@@ -163,15 +220,21 @@ function drive(sensor) {
   }
 
   if (sensor.left > OPEN) {
+    // R9-2: 초기화 프레임분을 미리 빼서 총 회전을 정확히 90도로 맞춘다.
     turnDir = 'left'
-    turnRemaining = Math.PI / 2
-    return { left: true }
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI / 2 - step
+    return { steer: -1 }
   }
 
   // 전방/우측/좌측이 모두 막힘 -> 원본의 dead-end 180도 회전(pivot_turn_180)에 해당.
+  // R9-2: 여기도 초기화 프레임분을 미리 뺀다(목표가 180도라는 점만 다르다).
   turnDir = 'left'
-  turnRemaining = Math.PI
-  return { left: true }
+  {
+    const step = sensor.turnSpeed * sensor.dt
+    turnRemaining = Math.PI - step
+  }
+  return { steer: -1 }
 }
 `
 
