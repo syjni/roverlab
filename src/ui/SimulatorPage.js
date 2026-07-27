@@ -15,7 +15,9 @@ import { createStageTabs } from './stageTabs.js'
 import { createRunHistoryPanel } from './runHistoryPanel.js'
 import { getAlgorithmColor, formatMazeDimensions } from './runHistoryUi.js'
 import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
-import { assertMazeModeCoverage, isMazeFieldHidden, normalizeMazeMode } from './mazeModes.js'
+import { assertMazeModeCoverage, isMazeFieldHidden, normalizeMazeMode, DEFAULT_MAZE_MODE } from './mazeModes.js'
+import { createUiSettingsStore, resolveRestoredMazeMode, clampSliderValue } from './uiSettingsStore.js'
+import { debounce } from './debounce.js'
 import {
   DEFAULT_MAZE_TOOL,
   MAZE_TOOL_LABEL,
@@ -83,7 +85,12 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   // 중앙 스테이지 탭(시뮬레이션 ↔ 코드). 코드 탭에 있는 동안 .maze-stage는 display:none이라
   // clientWidth/Height가 0이 되고 canvasFit이 계산을 건너뛴다 - 캔버스로 돌아오는 순간
   // 레이아웃이 잡힌 다음 프레임에 크기를 다시 맞춘다.
-  createStageTabs({ onShowCanvas: canvasFitter.scheduleResize })
+  // onChange: 탭을 바꾼 것도 설정의 일부라 저장한다(persistUiSettings는 아래에서 정의되지만
+  // 함수 선언이라 호이스팅된다 - historyPanel의 onRerun과 같은 이유).
+  const stageTabs = createStageTabs({
+    onShowCanvas: canvasFitter.scheduleResize,
+    onChange: () => persistUiSettings(),
+  })
 
   const sensorMetrics = {
     front: {
@@ -263,6 +270,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   carRatioSelect.addEventListener('change', () => {
     const option = getCarRatioById(carRatioSelect.value)
     engine.setCarRatio(option.ratio, option.widthScale)
+    persistUiSettings()
   })
 
   // (요구사항 3, 선택) 바닥 재질을 바꿀 때마다 유효 마찰/가속/최고속도/회전 수치를 화면에 노출한다.
@@ -280,6 +288,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   floorMaterialSelect.addEventListener('change', () => {
     engine.setFloorMaterial(getFloorMaterialById(floorMaterialSelect.value))
     updateFloorMaterialInfo()
+    persistUiSettings()
   })
 
   // 모터 힘/회전 민감도/감속·저항 슬라이더(#6): 바닥 재질 배율 위에 곱으로 미세조정한다.
@@ -297,9 +306,16 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     dragValue.textContent = formatSliderPercent(dragSlider.value)
     updateFloorMaterialInfo() // 감속·저항 슬라이더도 유효 마찰에 곱해지므로 같이 갱신한다.
   }
-  motorPowerSlider.addEventListener('input', updateMotorTuning)
-  turnPowerSlider.addEventListener('input', updateMotorTuning)
-  dragSlider.addEventListener('input', updateMotorTuning)
+  // 슬라이더 input은 드래그 한 번에 수십~수백 번 발생한다 - 엔진 갱신(updateMotorTuning)은
+  // 그때그때 반영해야 즉각적인 피드백이 되지만, 저장은 debounce로 눌러 드래그가 끝난 뒤
+  // 한 번만 setItem이 불리게 한다.
+  function onMotorSliderInput() {
+    updateMotorTuning()
+    persistUiSettingsDebounced()
+  }
+  motorPowerSlider.addEventListener('input', onMotorSliderInput)
+  turnPowerSlider.addEventListener('input', onMotorSliderInput)
+  dragSlider.addEventListener('input', onMotorSliderInput)
   updateMotorTuning()
 
   /*
@@ -312,6 +328,8 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   // 인메모리로 동작하고 isPersistent가 false다 - 그 사실은 아래에서 문구로 알린다.
   // 저장소 판단은 위에서 한 번만 하고(historyStorage) 세 저장소가 같은 결과를 공유한다.
   const customMazeStore = createCustomMazeStore({ storage: historyStorage })
+  // Phase 5: 미로 모드/차체 설정/활성 탭 복원용 설정 저장소. 판단은 위 historyStorage 한 곳만 쓴다.
+  const uiSettingsStore = createUiSettingsStore({ storage: historyStorage })
 
   const mazeFieldElements = {
     preset: presetSelectWrap,
@@ -446,11 +464,20 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   mazeModeSelect.addEventListener('change', () => {
     syncMazeModeFields()
     applyCurrentMazeMode()
+    persistUiSettings()
   })
   // preset/size/regenerate는 각자의 모드에서만 보이므로, 어느 쪽이 바뀌든 "현재 모드로 다시
   // 만든다"로 통일할 수 있다(리팩터링 전 동작과 동일).
-  presetSelect.addEventListener('change', applyCurrentMazeMode)
-  sizeSelect.addEventListener('change', applyCurrentMazeMode)
+  presetSelect.addEventListener('change', () => {
+    applyCurrentMazeMode()
+    persistUiSettings()
+  })
+  sizeSelect.addEventListener('change', () => {
+    applyCurrentMazeMode()
+    persistUiSettings()
+  })
+  // regenerate는 같은 크기의 새 랜덤 레이아웃을 만들 뿐 저장할 선택값(모드/크기)이 바뀌지
+  // 않는다 - 랜덤 미로 레이아웃 자체는 애초에 복원 대상이 아니다(seed를 저장하지 않는다).
   regenerateBtn.addEventListener('click', applyCurrentMazeMode)
 
   /*
@@ -600,7 +627,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     if (deleteMazeBtn) deleteMazeBtn.disabled = isEmpty
   }
 
-  customMazeSelect?.addEventListener('change', applyCurrentMazeMode)
+  customMazeSelect?.addEventListener('change', () => {
+    applyCurrentMazeMode()
+    persistUiSettings()
+  })
 
   saveMazeBtn?.addEventListener('click', () => {
     const base = getCurrentMazeSelection()
@@ -616,6 +646,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       syncMazeModeFields()
       refreshCustomMazeOptions(entry.id)
       updateMazeTags()
+      persistUiSettings()
       const notes = []
       if (!customMazeStore.isPersistent) notes.push('이 브라우저에서는 이번 세션만 유지됩니다')
       // 주행 불가 미로도 저장은 허용한다(작업 중인 미로를 잃지 않게). 대신 그 사실을 알린다.
@@ -667,6 +698,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       if (wasLoaded) mazeEdited = true
       refreshCustomMazeOptions()
       updateMazeTags()
+      // 지금 로드돼 있던 미로가 삭제됐을 수 있다 - customMazeId가 더 이상 없는 항목을
+      // 가리키지 않도록 즉시 갱신한다(다음 부팅 때 resolveRestoredMazeMode가 어차피 걸러내지만,
+      // 여기서 바로 정리해두는 편이 안전하다).
+      persistUiSettings()
       setMazeEditStatus(
         wasLoaded
           ? `"${entry.name}"을 삭제했습니다. 화면의 미로는 저장되지 않은 상태입니다.`
@@ -676,6 +711,109 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       setMazeEditStatus(error.message)
     }
   })
+
+  /*
+   * ================= UI 설정 영속화 (Phase 5) =================
+   *
+   * 저장 범위: 미로 모드(+프리셋/크기/내 미로 선택), 차체 비율, 바닥 재질, 모터 튜닝 슬라이더
+   * 3종, 활성 스테이지 탭. 저장하지 않는 것: 랜덤 미로의 실제 레이아웃(seed를 저장하지 않는
+   * 구조라 원리적으로 복원 불가능하다 - mazeFingerprint.js 참고) - 크기 선택만 복원한다.
+   *
+   * 저장/복원 모두 uiSettingsStore.js의 순수 저장소 위에서 이 함수들이 도메인 지식(어떤 값이
+   * 지금도 유효한가)을 더한다. 저장은 실패해도 조용히 넘어간다 - 설정 저장은 부가 기능이라
+   * 실패가 사용자를 막아서는 안 된다.
+   */
+
+  /** 슬라이더의 min/max를 clampSliderValue에 넘길 형태로 읽는다. */
+  function sliderRange(slider) {
+    return { min: Number(slider.min), max: Number(slider.max) }
+  }
+
+  function currentUiSettings() {
+    return {
+      version: 1,
+      mazeMode: getCurrentMazeMode(),
+      presetId: presetSelect.value,
+      sizeId: sizeSelect.value,
+      customMazeId: customMazeSelect?.value || null,
+      carRatioId: carRatioSelect.value,
+      floorMaterialId: floorMaterialSelect.value,
+      motorPowerScale: Number(motorPowerSlider.value),
+      turnPowerScale: Number(turnPowerSlider.value),
+      dragScale: Number(dragSlider.value),
+      stageTab: stageTabs.getActive(),
+    }
+  }
+
+  function persistUiSettings() {
+    uiSettingsStore.save(currentUiSettings())
+  }
+
+  // 슬라이더 input처럼 짧은 시간에 몰아치는 이벤트 전용 - 드래그가 끝난 뒤 한 번만 저장한다.
+  const persistUiSettingsDebounced = debounce(persistUiSettings, 400)
+
+  /**
+   * 부팅 시 한 번, 저장된 설정을 읽어 미로 모드/차체 설정/활성 탭을 복원한다.
+   * 저장된 값이 없으면(첫 방문 · 손상 · 저장소 사용 불가) 아무것도 건드리지 않는다 -
+   * 지금까지의 기본 부팅 동작(첫 프리셋 로드)과 100% 동일하게 유지된다.
+   */
+  function restoreUiSettings() {
+    const saved = uiSettingsStore.load()
+    if (!saved) return
+
+    // ---- 미로 모드 + 그 모드의 선택값 ----
+    // custom인데 저장된 미로가 이미 삭제된 상태면 기본 모드로 내려앉는다. customMazeStore.get은
+    // 의도적으로 null을 돌려주므로(customMazeStore.js 참고), 이 폴백이 없으면 삭제된 미로를
+    // 로드하려다 부팅 중 예외가 나 시뮬레이터가 통째로 안 뜬다.
+    const hasCustomMaze = Boolean(saved.customMazeId && customMazeStore.get(saved.customMazeId))
+    const mode = resolveRestoredMazeMode(saved.mazeMode, {
+      hasCustomMaze,
+      normalizeMazeMode,
+      defaultMode: DEFAULT_MAZE_MODE,
+    })
+
+    if (mode === 'preset' && typeof saved.presetId === 'string') {
+      presetSelect.value = getPresetById(saved.presetId).id
+    }
+    if (mode === 'random' && typeof saved.sizeId === 'string') {
+      sizeSelect.value = getRandomSizeById(saved.sizeId).id
+    }
+    if (mode === 'custom' && typeof saved.customMazeId === 'string') {
+      customMazeSelect.value = saved.customMazeId
+    }
+    mazeModeSelect.value = mode
+    syncMazeModeFields()
+    applyCurrentMazeMode()
+
+    // ---- 차체 비율 / 바닥 재질 / 모터 튜닝 ----
+    if (typeof saved.carRatioId === 'string') {
+      carRatioSelect.value = getCarRatioById(saved.carRatioId).id
+    }
+    if (typeof saved.floorMaterialId === 'string') {
+      floorMaterialSelect.value = getFloorMaterialById(saved.floorMaterialId).id
+    }
+    const motorPower = clampSliderValue(saved.motorPowerScale, sliderRange(motorPowerSlider))
+    if (motorPower !== null) motorPowerSlider.value = String(motorPower)
+    const turnPower = clampSliderValue(saved.turnPowerScale, sliderRange(turnPowerSlider))
+    if (turnPower !== null) turnPowerSlider.value = String(turnPower)
+    const drag = clampSliderValue(saved.dragScale, sliderRange(dragSlider))
+    if (drag !== null) dragSlider.value = String(drag)
+
+    // DOM에 값만 넣으면 엔진에는 반영되지 않는다 - change/input 리스너를 거쳐야 엔진이 갱신된다
+    // (SimulatorPage.js 상단 "차량 설정 패널" 절 참고). 리스너 흉내로 이벤트를 dispatch하는
+    // 대신, 이미 있는 갱신 함수를 그대로 호출한다 - 리스너 구현이 바뀌어도 여기가 깨지지 않는다.
+    const carRatioOption = getCarRatioById(carRatioSelect.value)
+    engine.setCarRatio(carRatioOption.ratio, carRatioOption.widthScale)
+    engine.setFloorMaterial(getFloorMaterialById(floorMaterialSelect.value))
+    updateMotorTuning()
+
+    // ---- 활성 스테이지 탭 ----
+    // 알 수 없는 탭 id는 stageTabs.select()가 스스로 무시한다(stageTabs.js 참고) - 두 패널이
+    // 함께 사라지는 사고는 나지 않는다. 다만 'code'로 복원되면 캔버스가 hidden인 채로 부팅되어
+    // 첫 canvasFit 계산이 0으로 건너뛴다 - 캔버스 탭으로 돌아오면 scheduleResize가 회복시키지만,
+    // 부팅 직후 화면은 수동 QA로 눈으로 확인해야 한다(Phase 5 QA 체크리스트 참고).
+    if (typeof saved.stageTab === 'string') stageTabs.select(saved.stageTab)
+  }
 
   const keyboard = createKeyboardInput(window)
 
@@ -967,6 +1105,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   refreshCustomMazeOptions() // 저장된 미로 목록을 먼저 채운다(모드 표시/식별자 계산이 이걸 참조한다)
+  restoreUiSettings() // 저장된 설정이 있으면 미로 모드/차체 설정/활성 탭을 덮어쓴다(없으면 아무것도 안 한다)
   syncToolButtons()
   updateRunUi()
   updateFloorMaterialInfo()

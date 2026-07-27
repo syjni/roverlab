@@ -28,6 +28,11 @@ export function createStageTabs({ onShowCanvas, onChange, root = document } = {}
   }
 
   function select(tabId) {
+    // 알 수 없는 tabId는 무시한다 - 그러지 않으면 아래 두 루프가 "일치하는 탭 없음"으로
+    // 평가되어 aria-selected가 전부 false, 모든 패널이 hidden=true가 된다(패널이 통째로
+    // 사라지는 사고). 설정 복원처럼 외부에서 들어온 값을 그대로 넘길 수 있는 호출부에서 중요하다.
+    if (!tabs.some((tab) => tab.dataset.stageTab === tabId)) return
+
     active = tabId
 
     for (const tab of tabs) {
