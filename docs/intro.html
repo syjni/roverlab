@@ -1,70 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+<!--
+  Phase 5: 대시보드와 톤을 통일하면서 src/style.css를 함께 불러온다 - 이 문서의 :root
+  블록이 --page-bg/--cobalt 등 대시보드 커스텀 프로퍼티를 참조하려면 이 링크가 먼저(또는
+  같이) 있어야 한다. vite가 멀티 엔트리로 처리하므로(vite.config.js 참고) 빌드 시
+  이 페이지 전용 CSS 번들에 함께 묶인다.
+-->
+<link rel="stylesheet" href="../src/style.css" />
 <title>미로 주행 시뮬레이터 소개</title>
 <style>
   :root {
-    --bg: #f1ecdc;
-    --bg-panel: #e8e1c8;
-    --bg-panel-2: #ded3ac;
-    --ink: #23281b;
-    --ink-soft: #5c624f;
-    --ink-faint: #8c8a70;
-    --hedge: #33492f;
-    --hedge-2: #4a6644;
-    --hedge-soft: rgba(51, 73, 47, 0.09);
-    --brass: #9c6f34;
-    --brass-soft: rgba(156, 111, 52, 0.14);
-    --line: #cabe98;
-    --shadow: 0 1px 3px rgba(34, 39, 27, 0.12), 0 10px 26px rgba(34, 39, 27, 0.10);
-    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-    --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
-    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12160e;
-      --bg-panel: #191f13;
-      --bg-panel-2: #212819;
-      --ink: #e9e7d6;
-      --ink-soft: #a8ad97;
-      --ink-faint: #74796a;
-      --hedge: #98b983;
-      --hedge-2: #82a56c;
-      --hedge-soft: rgba(150, 185, 131, 0.13);
-      --brass: #d3a45c;
-      --brass-soft: rgba(211, 164, 92, 0.16);
-      --line: #2d3524;
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 14px 32px rgba(0, 0, 0, 0.35);
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #12160e;
-    --bg-panel: #191f13;
-    --bg-panel-2: #212819;
-    --ink: #e9e7d6;
-    --ink-soft: #a8ad97;
-    --ink-faint: #74796a;
-    --hedge: #98b983;
-    --hedge-2: #82a56c;
-    --hedge-soft: rgba(150, 185, 131, 0.13);
-    --brass: #d3a45c;
-    --brass-soft: rgba(211, 164, 92, 0.16);
-    --line: #2d3524;
-    --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 14px 32px rgba(0, 0, 0, 0.35);
-  }
-  :root[data-theme="light"] {
-    --bg: #f1ecdc;
-    --bg-panel: #e8e1c8;
-    --bg-panel-2: #ded3ac;
-    --ink: #23281b;
-    --ink-soft: #5c624f;
-    --ink-faint: #8c8a70;
-    --hedge: #33492f;
-    --hedge-2: #4a6644;
-    --hedge-soft: rgba(51, 73, 47, 0.09);
-    --brass: #9c6f34;
-    --brass-soft: rgba(156, 111, 52, 0.14);
-    --line: #cabe98;
-    --shadow: 0 1px 3px rgba(34, 39, 27, 0.12), 0 10px 26px rgba(34, 39, 27, 0.10);
+    /*
+     * Phase 5: 대시보드(src/style.css)와 톤을 통일한다. 이 페이지 안의 변수 "이름"은
+     * 그대로 두고(아래 수십 개 규칙을 전부 고치지 않아도 되게) "값"만 대시보드 토큰을
+     * 가리키도록 바꿨다 - src/style.css를 이 문서에 <link rel="stylesheet">로 함께
+     * 불러오므로 --page-bg/--cobalt 같은 대시보드 커스텀 프로퍼티를 그대로 참조할 수 있다.
+     *
+     * 다크 모드 전용 블록(@media prefers-color-scheme, [data-theme])은 통째로 뺐다 -
+     * 대시보드 자체가 고정 톤(쿨그레이 배경 + 코발트/인디고 액센트)이고 다크 배리언트가
+     * 없으므로, 이 페이지만 다크 모드를 따로 유지하면 오히려 톤이 갈린다.
+     */
+    --bg: var(--page-bg);
+    --bg-panel: var(--card);
+    --bg-panel-2: var(--tile);
+    --ink: var(--text-h);
+    --ink-soft: var(--text);
+    --ink-faint: var(--text-muted);
+    --hedge: var(--cobalt);
+    --hedge-2: var(--cobalt-hover);
+    --hedge-soft: var(--cobalt-soft);
+    --brass: var(--indigo);
+    --brass-soft: rgba(44, 51, 118, 0.12);
+    --line: var(--border);
+    --shadow: var(--shadow-card);
+    --font-body: var(--sans);
+    --font-serif: var(--sans);
+    --font-mono: var(--mono);
   }
 
   * { box-sizing: border-box; }
@@ -104,7 +79,6 @@
   }
   .eyebrow {
     font-family: var(--font-serif);
-    font-style: italic;
     font-size: 13.5px;
     color: var(--brass);
     letter-spacing: 0.07em;
@@ -132,7 +106,6 @@
     flex-wrap: wrap;
     gap: 4px 2px;
     font-family: var(--font-serif);
-    font-style: italic;
     font-size: 13.5px;
   }
   nav.toc a {
@@ -164,7 +137,6 @@
   .plot-tag {
     display: block;
     font-family: var(--font-serif);
-    font-style: italic;
     font-size: 12.5px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -198,7 +170,6 @@
   .callout.big p {
     font-family: var(--font-serif);
     font-size: 1.28rem;
-    font-style: italic;
     line-height: 1.5;
     margin: 0;
     color: #f4f0dd;
@@ -212,7 +183,6 @@
     padding: 16px 20px;
     margin: 8px 0 16px;
     font-family: var(--font-serif);
-    font-style: italic;
     font-size: 1.02rem;
     color: var(--ink);
   }
@@ -277,7 +247,6 @@
   }
   figcaption {
     font-family: var(--font-serif);
-    font-style: italic;
     font-size: 13px;
     color: var(--ink-faint);
     margin-top: 10px;
@@ -341,7 +310,6 @@
     display: inline-block;
     margin-top: 56px;
     font-family: var(--font-serif);
-    font-style: italic;
     font-size: 13px;
     color: var(--ink-faint);
     text-decoration: none;
@@ -352,6 +320,44 @@
     details summary::before { transition: none; }
   }
 </style>
+</head>
+<body>
+  <!--
+    Phase 5: 대시보드(index.html)의 상단 네비게이션을 그대로 재사용한다 - 마크업/클래스가
+    같아야 톤이 실제로 통일된다. 실행 상태를 보여주는 topbar-aside(env-chip)는 이 페이지엔
+    돌아가는 시뮬레이터가 없으므로 뺐다.
+  -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="8.5" width="16" height="10.5" rx="2.5" />
+            <path d="M12 8.5V5.4" />
+            <circle cx="12" cy="4.2" r="1.3" fill="currentColor" stroke="none" />
+            <circle cx="9" cy="13.2" r="1.25" fill="currentColor" stroke="none" />
+            <circle cx="15" cy="13.2" r="1.25" fill="currentColor" stroke="none" />
+            <path d="M9.6 16.6h4.8" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>RoverLab</strong>
+          <small>자율주행 RC카 미로 시뮬레이터</small>
+        </span>
+      </a>
+
+      <nav class="topnav" aria-label="주요 메뉴">
+        <a class="topnav-link" href="./intro.html" aria-current="page">소개</a>
+        <a class="topnav-link" href="../">시뮬레이터</a>
+        <span class="topnav-link is-pending" aria-disabled="true">
+          비교 <em>준비 중</em>
+        </span>
+        <span class="topnav-link is-pending" aria-disabled="true">
+          학습 <em>준비 중</em>
+        </span>
+      </nav>
+    </div>
+  </header>
 
 <div class="page">
   <div class="hero">
@@ -569,7 +575,9 @@
 
   draw();
   window.addEventListener('resize', draw);
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
-  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  // 다크 모드/data-theme 대응 리스너는 Phase 5에서 뺐다 - 이 페이지가 더 이상 다크 배리언트를
+  // 갖지 않으므로(대시보드와 고정 톤 하나만 공유) 다시 그릴 이유가 없다.
 })();
 </script>
+</body>
+</html>
