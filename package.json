@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:artifact": "node scripts/build-artifact.mjs",
     "preview": "vite preview",
+    "measure": "node scripts/drive-measurement.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
