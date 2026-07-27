@@ -10,7 +10,11 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist_old_*/
 *.local
+
+# 일회성 디버깅 스크립트 (루트에 debug1.mjs 식으로 다시 생기는 성격)
+debug*.mjs
 
 # 디자인 산출물 아카이브 (대용량 바이너리, git 델타 압축이 안 먹는다)
 *.zip
