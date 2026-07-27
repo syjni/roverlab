@@ -29,3 +29,5 @@ debug*.mjs
 *.njsproj
 *.sln
 *.sw?
+
+.claude/
