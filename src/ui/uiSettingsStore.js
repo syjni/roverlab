@@ -14,7 +14,8 @@
  * 통째로 안 뜬다. 손상된 값은 조용히 버리고 null을 돌려줘 호출부가 기본값으로 채우게 한다.
  */
 
-export const UI_SETTINGS_KEY = 'roverlab.uiSettings.v1'
+// RoverLab_개발_스펙.md 4-5절에 적힌 키 이름과 정확히 맞춘다.
+export const UI_SETTINGS_KEY = 'roverlab.settings.v1'
 
 /**
  * @param {{storage?: {getItem:Function, setItem:Function}|null, key?: string}} options
