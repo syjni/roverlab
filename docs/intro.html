@@ -306,6 +306,38 @@
   details .inner ul { margin-bottom: 0; padding-left: 18px; }
   details .inner li { margin-bottom: 5px; }
 
+  /* ---------- mistakes (what went wrong) ---------- */
+  .mistake {
+    margin: 0 0 22px;
+    padding: 18px 22px 4px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--brass);
+    border-radius: 2px;
+    box-shadow: var(--shadow);
+  }
+  .mistake h3 {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0 0 10px;
+    text-wrap: balance;
+  }
+  .mistake dl { margin: 0; }
+  .mistake dt {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+    font-weight: 700;
+    margin: 14px 0 4px;
+  }
+  .mistake dt:first-of-type { margin-top: 0; }
+  .mistake dd {
+    margin: 0 0 4px;
+    color: var(--ink-soft);
+    font-size: 14.5px;
+  }
+
   .totop {
     display: inline-block;
     margin-top: 56px;
@@ -371,6 +403,7 @@
       <a href="#what">무엇을 만들었나</a><span class="dot">·</span>
       <a href="#flow">동작 흐름</a><span class="dot">·</span>
       <a href="#demo">실제 화면</a><span class="dot">·</span>
+      <a href="#mistakes">무엇을 틀렸나</a><span class="dot">·</span>
       <a href="#feedback">그룹 피드백</a>
     </nav>
   </div>
@@ -469,7 +502,71 @@
   <div class="divider" aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M12 21V9M12 9c0-4 3-7 7-7 0 4-3 7-7 7Zm0 0C12 5 9 2 5 2c0 4 3 7 7 7Z"/></svg>
   </div>
-  <h2 id="feedback"><span class="plot-tag">Plot V</span>그룹 피드백</h2>
+  <h2 id="mistakes"><span class="plot-tag">Plot V</span>무엇을 틀렸나</h2>
+  <p>
+    겪은 실수는 더 있지만, 서로 겹치지 않는 네 가지만 골랐다.
+  </p>
+
+  <div class="mistake">
+    <h3>계약을 세 번 고쳤다</h3>
+    <dl>
+      <dt>시도</dt>
+      <dd>처음엔 <code>drive(sensor)</code>가 <code>{ left, right }</code> 모터 속도(-1~1)만 반환하도록 설계했다.</dd>
+      <dt>문제</dt>
+      <dd>예제를 늘려갈수록 이 두 값만으로 "전진하며 회전"처럼 직관적인 움직임을 표현하기 어려웠다. 나중엔 실물 RC카의 좌우 바퀴 개별 출력(differential drive)까지 흉내내고 싶어졌는데, 그때도 형식이 부족했다.</dd>
+      <dt>대응</dt>
+      <dd><code>{ forward, backward, left, right }</code> boolean 조합 → 연속 조향값 <code>steer</code> 추가 → <code>leftWheel</code>/<code>rightWheel</code> 추가, 이렇게 세 번에 걸쳐 반환 계약을 넓혔다. 값을 안 주면 이전 방식으로 동작하도록 매번 하위 호환을 지켰다.</dd>
+      <dt>배운 점</dt>
+      <dd>모든 예제가 의존하는 계약은 처음부터 넓게 열어두거나, 확장할 때 하위 호환 경로를 설계에 포함해야 나중에 덜 아프다.</dd>
+    </dl>
+  </div>
+
+  <div class="mistake">
+    <h3>"프레임마다 부른다"는 착각</h3>
+    <dl>
+      <dt>시도</dt>
+      <dd>자동 주행 예제는 "회전을 시작하면 90도를 채울 때까지 매 프레임 조금씩 남은 각도를 깎는다"는 방식으로 짰다. <code>drive(sensor)</code>가 프레임마다 호출된다고 가정한 구현이었다.</dd>
+      <dt>문제</dt>
+      <dd><code>drive(sensor)</code>는 Web Worker 안에서 실행되고 메인 스레드 렌더링과 비동기로 응답한다. 즉 프레임마다 호출된다는 보장이 없는데 예제는 프레임 수를 기준으로 회전량을 깎고 있었다 — 실제 경과 시간과 회전량이 어긋나 과회전, 모서리 충돌로 이어졌다.</dd>
+      <dt>대응</dt>
+      <dd>직전 결정 이후 실제로 흐른 시간을 엔진이 누적해뒀다가 다음 <code>drive()</code> 호출에 <code>sensor.dt</code>로 넘기고, 예제는 프레임 수 대신 이 값만큼 회전을 깎도록 고쳤다.</dd>
+      <dt>배운 점</dt>
+      <dd>비동기 경계(Worker) 너머의 코드에 "매 프레임 호출된다"를 가정하면 안 된다 — 시간은 프레임이 아니라 시계로 재야 한다.</dd>
+    </dl>
+  </div>
+
+  <div class="mistake">
+    <h3>에러 없이 틀린 답</h3>
+    <dl>
+      <dt>시도</dt>
+      <dd>랜덤 미로에 id를 붙일 때 처음엔 크기 값만 썼다 (예: <code>random-medium</code>).</dd>
+      <dt>문제</dt>
+      <dd>같은 크기의 서로 다른 랜덤 미로가 전부 같은 id를 공유했다. 알고리즘 비교표는 이 id로 "같은 미로"인지 판단해 ★ 최고 기록을 매기는데, 실제로는 전혀 다른 미로에서 나온 결과가 같은 미로 결과인 것처럼 조용히 묶였다 — 에러도 경고도 없이, 화면엔 그냥 틀린 비교표만 보였다.</dd>
+      <dt>대응</dt>
+      <dd>미로 레이아웃 전체를 FNV-1a로 해시한 "지문"을 id로 쓰도록 바꿨다. 카운터 대신 해시를 고른 이유는 결정론적이어서다 — 새로고침 후 같은 프리셋을 다시 열어도 같은 id가 나와, localStorage에 남은 지난 기록과 정상적으로 묶인다.</dd>
+      <dt>배운 점</dt>
+      <dd>에러 없이 조용히 틀린 값이 가장 늦게 발견되는 실수다. 식별자를 만들 때는 "이 값이 실제로 구분하려는 대상을 얼마나 정확히 대표하는가"를 먼저 물어야 한다.</dd>
+    </dl>
+  </div>
+
+  <div class="mistake">
+    <h3>아직 못 고친 것</h3>
+    <dl>
+      <dt>시도</dt>
+      <dd>차량을 통로 폭에 비례해 자동으로 스케일링하고, 실물 RC카의 차체 비율(3:2)을 반영하기 시작했다.</dd>
+      <dt>문제</dt>
+      <dd>이 프로젝트의 미로는 통로 폭이 정확히 셀 하나뿐인 그리드라, 차체가 커질수록 "제자리에서 정확히 90도 도는" 기존 예제 4종이 회전 도중 모서리에 걸리는 빈도가 늘었다. 얼마나 심한지 재보니 충돌 판정 반지름을 줄이는 정도로는 부족했다 — 통로 폭 비율을 0.35까지 낮춰봐도 프리셋 3종 × 예제 4종, 12개 조합이 전부 충돌 또는 시간초과로 끝났다 (완주 0/12).</dd>
+      <dt>대응</dt>
+      <dd>기본 비율을 0.5로 낮춰 최소한 차체가 한 칸 안에는 들어가게 완화했다. 증상 완화일 뿐 근본 해결은 아니다.</dd>
+      <dt>다음</dt>
+      <dd>제자리 피벗 대신 움직이면서 조향하는 예제를 만드는 쪽이 정공법에 가깝다고 보는데, 아직 못 했다 — 아래 "다음에 할 일"과 별도로 남겨둔다.</dd>
+    </dl>
+  </div>
+
+  <div class="divider" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M12 21V9M12 9c0-4 3-7 7-7 0 4-3 7-7 7Zm0 0C12 5 9 2 5 2c0 4 3 7 7 7Z"/></svg>
+  </div>
+  <h2 id="feedback"><span class="plot-tag">Plot VI</span>그룹 피드백</h2>
   <div class="quote">
     "화면 한쪽엔 코드, 한쪽엔 미로를 크게 띄우면 더 보기 좋지 않을까요?"
     <span class="from">— 그룹 발표에서 받은 의견</span>
@@ -477,16 +574,8 @@
   <p>공감이 가는 의견이라, 다음 버전 레이아웃에 반영할 예정입니다.</p>
 
   <details>
-    <summary>🪴 가꾸어온 기록</summary>
+    <summary>🌱 다음에 할 일</summary>
     <div class="inner">
-      <h4>거쳐온 수정</h4>
-      <ul>
-        <li><strong>반환 형식 변경</strong> — <code>{ left, right }</code> 모터 속도(-1~1)에서 <code>{ forward, backward, left, right }</code> + 선택적 <code>steer</code>로, 더 직관적인 형태로 정리</li>
-        <li><strong>충돌 반지름 축소</strong> — 좁은 통로 회전 시 벽에 걸리는 문제 해결</li>
-        <li><strong>90도 회전 완료 규칙</strong> — 어중간한 각도로 전진을 재개하며 모서리에 부딪히는 문제 방지</li>
-        <li><strong>타임아웃 · Worker 재시작</strong> — 무한루프 코드가 브라우저 전체를 멈추지 않도록</li>
-      </ul>
-      <h4>다음에 할 일</h4>
       <ul>
         <li>코드 · 미로 좌우 분할 레이아웃 적용 (그룹 피드백 반영)</li>
       </ul>
