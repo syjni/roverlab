@@ -15,6 +15,13 @@ export default defineConfig({
     port: 3000,
   },
   build: {
+    // 이 리포가 실행되는 샌드박스의 마운트 파일시스템은 파일 삭제(unlink)를 허용하지
+    // 않는다(rename/overwrite는 됨). emptyOutDir 기본값(true)은 빌드 전에 기존 dist/를
+    // rm -rf로 비우려다 EPERM으로 실패한다. false로 두면 기존 dist를 지우지 않고 파일만
+    // 덮어써서 빌드가 통과한다 - 대신 콘텐츠 해시가 바뀐 옛 번들 파일이 dist에 남을 수
+    // 있는데, 이건 매 빌드마다 dist_old_* 백업이 쌓이는 것보다 훨씬 나은 트레이드오프다
+    // (R2에서 이미 dist_old_* 3개를 정리했다 - 그 패턴을 다시 만들지 않기 위함).
+    emptyOutDir: false,
     rollupOptions: {
       // 소개 페이지(docs/intro.html)를 실제 빌드 산출물에 포함시킨다 - 지금까지는
       // index.html만 엔트리였어서, dist/index.html의 "소개" 링크가 배포본에서 404였다.
