@@ -12,6 +12,9 @@ import { validateDriveResult } from '../src/car/driveContract.js'
 import { RunManager, isCarAtGoal } from '../src/game/RunManager.js'
 import { EXAMPLE_ALGORITHMS } from '../src/examples/exampleAlgorithms.js'
 import { PRESETS } from '../src/maze/mazeCatalog.js'
+import { createRunResult } from '../src/game/RunHistory.js'
+import { getFloorMaterialById } from '../src/car/floorMaterials.js'
+import { getCarRatioById, DEFAULT_CAR_RATIO_ID } from '../src/car/carRatioOptions.js'
 
 /**
  * 실제 앱의 game loop(main.js frame())와 최대한 비슷한 순서로 한 스텝을 진행한다:
@@ -402,4 +405,140 @@ test('통합: RunManager는 완주 후 update를 더 호출해도 상태가 바�
   const endedAgain = runManager.update({ now: 200, collided: true, reachedGoal: false })
   assert.equal(endedAgain, false)
   assert.equal(runManager.status, 'finished')
+})
+
+/**
+ * F5(4-6~4-8) 통합 검증: "설정 변경 → 주행 → 기록 → 다시 실행"이 같은 결과를 내는가.
+ *
+ * SimulatorPage.js는 DOM(document.querySelector 등)에 강하게 묶여 있어 이 프로젝트의 다른
+ * 테스트들처럼 jsdom 없이 직접 마운트할 수 없다(이 저장소엔 jsdom 의존성 자체가 없다 - Phase 5
+ * QA 체크리스트가 수동 확인을 요구하는 이유이기도 하다). 그래서 SimulatorPage가 실제로 하는
+ * 일(currentTuning()으로 하이퍼파라미터를 모아 createRunResult에 넘기고, restoreTuningFromResult로
+ * 그 값을 다시 Car/엔진에 적용하는 것)을 이 파일의 기존 패턴(runFullSimulationWithCarGeometry류)
+ * 그대로 순수 로직 수준에서 재현한다. DOM 배선 자체의 정확성은 다루지 않지만, "tuning을 기록에
+ * 담았다가 복원하면 물리적으로 같은 실행이 재현되는가"라는 F5의 핵심 주장은 여기서 검증된다.
+ */
+function runWithTuning(maze, code, tuning, { maxSteps = 4000, dt = 1 / 60 } = {}) {
+  const driveFn = extractDriveFunction(code)
+  const carRatioOption = getCarRatioById(tuning.carRatioId)
+  const car = new Car({
+    x: (maze.start.col + 0.5) * maze.cellSize,
+    y: (maze.start.row + 0.5) * maze.cellSize,
+    angle: getStartFacingAngle(maze),
+    width: maze.cellSize * carRatioOption.widthScale,
+    carRatio: carRatioOption.ratio,
+  })
+  car.setFloorMaterial(getFloorMaterialById(tuning.floorMaterialId))
+  car.setMotorTuning({
+    motorPowerScale: tuning.motorPowerScale,
+    turnPowerScale: tuning.turnPowerScale,
+    dragScale: tuning.dragScale,
+  })
+
+  const runManager = new RunManager({ timeLimitMs: 60_000 })
+  let now = 0
+  runManager.start(now)
+
+  for (let step = 0; step < maxSteps; step++) {
+    now += dt * 1000
+    const sensors = computeSensors(maze, car)
+    const raw = driveFn({
+      front: sensors.front.distance,
+      left: sensors.left.distance,
+      right: sensors.right.distance,
+      rightForward: sensors.rightForward.distance,
+      rear: sensors.rear.distance,
+      dt,
+      cellSize: maze.cellSize,
+      turnSpeed: car.turnSpeed,
+    })
+    const input = validateDriveResult(raw)
+    const next = car.integrate(input, dt)
+    const collided = checkCarCollision(maze, next.x, next.y, car.angle, car.width, car.length)
+    if (collided) car.stop()
+    else car.applyPosition(next)
+
+    const reachedGoal = isCarAtGoal(maze, car)
+    const ended = runManager.update({ now, collided, reachedGoal })
+    if (ended) return { result: runManager.result, steps: step, car }
+  }
+  return { result: null, steps: maxSteps, car }
+}
+
+test('통합(F5): 설정을 바꿔 주행 → 기록에 tuning 저장 → 그 tuning으로 재실행하면 같은 결과가 재현된다', () => {
+  const maze = generateDfsMaze({ rows: 8, cols: 8, cellSize: 44, seed: 1 })
+  const naive = EXAMPLE_ALGORITHMS.find((e) => e.id === 'naive-forward')
+
+  // "설정 변경" - 기본값이 아닌 조합(미끄러운 바닥 + 모터 130%)으로 currentTuning()이
+  // 만들어낼 법한 tuning 객체를 직접 구성한다(SimulatorPage.currentTuning()과 같은 모양).
+  const tuningA = {
+    carRatioId: DEFAULT_CAR_RATIO_ID,
+    carWidthScale: getCarRatioById(DEFAULT_CAR_RATIO_ID).widthScale,
+    bodyWidthPx: maze.cellSize * getCarRatioById(DEFAULT_CAR_RATIO_ID).widthScale,
+    bodyLengthPx: maze.cellSize * getCarRatioById(DEFAULT_CAR_RATIO_ID).widthScale * getCarRatioById(DEFAULT_CAR_RATIO_ID).ratio,
+    floorMaterialId: 'slippery',
+    motorPowerScale: 1.3,
+    turnPowerScale: 1,
+    dragScale: 1,
+    cellSize: maze.cellSize,
+    sensorConfig: null,
+  }
+
+  // "주행" - 이 설정으로 한 번 달린다.
+  const first = runWithTuning(maze, naive.code, tuningA)
+  assert.notEqual(first.result, null, `${first.steps}스텝 안에 결론이 나야 함`)
+
+  // "기록" - createRunResult가 tuning을 normalizeTuning으로 검증/보정해 저장한다.
+  const snapshot = {
+    status: first.result.status,
+    success: first.result.status === 'finished',
+    elapsedMs: first.result.elapsedMs,
+    distancePx: 0,
+    distanceCells: 0,
+    collisions: 0,
+    turns: 0,
+    controlMode: 'auto',
+    runMode: 'hard',
+    mazeSize: { rows: maze.rows, cols: maze.cols },
+  }
+  const record = createRunResult({ snapshot, algorithmId: naive.id, tuning: tuningA })
+  assert.deepEqual(record.tuning, tuningA, '저장된 tuning이 그대로(누락 없이) 보존되어야 한다')
+
+  // "다시 실행" - 기록에 저장된 tuning(record.tuning)만으로 처음부터 다시 조립해 달린다.
+  // (SimulatorPage.restoreTuningFromResult가 UI/엔진에 적용하는 것과 같은 정보로 재구성)
+  const second = runWithTuning(maze, naive.code, record.tuning)
+
+  assert.equal(second.result.status, first.result.status, '재실행 결과 상태가 같아야 한다')
+  assert.equal(second.steps, first.steps, '재실행이 같은 스텝 수에서 끝나야 한다(물리가 그대로 재현됨)')
+  assert.ok(
+    Math.abs(second.car.x - first.car.x) < 1e-6 && Math.abs(second.car.y - first.car.y) < 1e-6,
+    '재실행 최종 위치가 원래 실행과 같아야 한다',
+  )
+})
+
+test('통합(F5): 서로 다른 tuning으로 같은 코드를 돌리면(A: 기본, B: 미끄러움+모터150%) 결과가 달라진다', () => {
+  // F5가 고치는 문제의 반대쪽 확인: tuning이 실제로 물리에 영향을 주지 않으면 애초에 비교표에
+  // 배지를 붙일 이유도, 재현성 버그(4-8)도 없다 - tuning이 결과를 바꾼다는 전제 자체를 검증한다.
+  const maze = generateDfsMaze({ rows: 8, cols: 8, cellSize: 44, seed: 1 })
+  const naive = EXAMPLE_ALGORITHMS.find((e) => e.id === 'naive-forward')
+
+  const tuningDefault = {
+    carRatioId: DEFAULT_CAR_RATIO_ID,
+    floorMaterialId: 'wood',
+    motorPowerScale: 1,
+    turnPowerScale: 1,
+    dragScale: 1,
+  }
+  const tuningModified = { ...tuningDefault, floorMaterialId: 'slippery', motorPowerScale: 1.5 }
+
+  const a = runWithTuning(maze, naive.code, tuningDefault)
+  const b = runWithTuning(maze, naive.code, tuningModified)
+
+  assert.notEqual(a.result, null)
+  assert.notEqual(b.result, null)
+  assert.notEqual(
+    a.steps,
+    b.steps,
+    '바닥 재질/모터 배율이 다르면 같은 코드·같은 미로라도 걸리는 스텝(=시간)이 달라야 한다',
+  )
 })

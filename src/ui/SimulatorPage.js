@@ -729,6 +729,21 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     return { min: Number(slider.min), max: Number(slider.max) }
   }
 
+  /**
+   * currentUiSettings()(새로고침 복원용)와 currentTuning()(F5, 기록에 저장할 하이퍼파라미터)이
+   * 공유하는 부분 - 차체 비율/바닥 재질/모터 튜닝. 두 곳에 따로 읽으면 필드 하나가 늘 때마다
+   * 두 번 고쳐야 하므로 여기서 한 번만 읽는다.
+   */
+  function currentCarFloorMotorSettings() {
+    return {
+      carRatioId: carRatioSelect.value,
+      floorMaterialId: floorMaterialSelect.value,
+      motorPowerScale: Number(motorPowerSlider.value),
+      turnPowerScale: Number(turnPowerSlider.value),
+      dragScale: Number(dragSlider.value),
+    }
+  }
+
   function currentUiSettings() {
     return {
       version: 1,
@@ -736,12 +751,29 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       presetId: presetSelect.value,
       sizeId: sizeSelect.value,
       customMazeId: customMazeSelect?.value || null,
-      carRatioId: carRatioSelect.value,
-      floorMaterialId: floorMaterialSelect.value,
-      motorPowerScale: Number(motorPowerSlider.value),
-      turnPowerScale: Number(turnPowerSlider.value),
-      dragScale: Number(dragSlider.value),
+      ...currentCarFloorMotorSettings(),
       stageTab: stageTabs.getActive(),
+    }
+  }
+
+  /**
+   * F5(4-6): 이번 실행에 실제로 쓰인 하이퍼파라미터 스냅샷 - recordRunIfFinished가
+   * createRunResult(tuning)로 그대로 넘긴다(RunHistory.js의 normalizeTuning이 검증/보정한다).
+   *
+   * carWidthScale/bodyWidthPx/bodyLengthPx: F1(차체 폭 슬라이더)이 아직 없어 사용자가 직접
+   * 조작하는 값이 아니라, 엔진이 지금 쓰고 있는 실측값(engine.corridorWidthRatio, engine.car의
+   * 실제 px 치수)을 그대로 읽는다 - F1이 들어와 슬라이더가 생기면 이 함수는 손댈 필요 없이
+   * 슬라이더가 반영된 엔진 상태를 그대로 읽어가게 된다(경로가 이미 뚫려 있다).
+   * sensorConfig: F3/F4가 없어 조작할 방법 자체가 없으므로 항상 null이다.
+   */
+  function currentTuning() {
+    return {
+      ...currentCarFloorMotorSettings(),
+      carWidthScale: engine.corridorWidthRatio,
+      bodyWidthPx: engine.car.width,
+      bodyLengthPx: engine.car.length,
+      cellSize: engine.maze.cellSize,
+      sensorConfig: null,
     }
   }
 
@@ -934,6 +966,8 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       trail: engine.trail,
       // 예제를 고쳐서 낸 결과도 그대로 재실행할 수 있게 실제 코드를 남긴다.
       code: codeInput.value,
+      // F5(4-6): 이번 실행 당시 하이퍼파라미터. 비교표가 "조건이 다른 기록"을 구분하는 근거.
+      tuning: currentTuning(),
     })
     if (!result) return
 
@@ -950,11 +984,48 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     syncAddToCompareBtn()
   })
 
+  /**
+   * F5(4-8): 기록의 tuning으로 차체 비율/바닥 재질/모터 튜닝 UI + 엔진 상태를 되돌린다.
+   * restoreUiSettings()의 "차체 비율 / 바닥 재질 / 모터 튜닝" 절과 같은 순서를 그대로 따른다
+   * (DOM에 값만 넣는 걸로는 엔진이 안 바뀐다 - change/input 리스너 대신 갱신 함수를 직접 부른다).
+   *
+   * tuning이 null이면(v1 승격 기록 = "이 기록에는 설정 정보가 없다") 아무것도 건드리지 않는다 -
+   * 알 수 없는 값으로 지금 설정을 덮어쓰는 것보다, 사용자가 지금 만져둔 설정을 그대로 두는
+   * 쪽이 덜 놀랍다(그 대신 재실행해도 원래 기록과 같은 결과가 재현된다고 보장하지 않는다 -
+   * 애초에 어떤 설정이었는지 모르므로 이건 v1 기록의 근본적인 한계다).
+   */
+  function restoreTuningFromResult(tuning) {
+    if (!tuning || typeof tuning !== 'object') return
+
+    if (typeof tuning.carRatioId === 'string') {
+      carRatioSelect.value = getCarRatioById(tuning.carRatioId).id
+    }
+    if (typeof tuning.floorMaterialId === 'string') {
+      floorMaterialSelect.value = getFloorMaterialById(tuning.floorMaterialId).id
+    }
+    const motorPower = clampSliderValue(tuning.motorPowerScale, sliderRange(motorPowerSlider))
+    if (motorPower !== null) motorPowerSlider.value = String(motorPower)
+    const turnPower = clampSliderValue(tuning.turnPowerScale, sliderRange(turnPowerSlider))
+    if (turnPower !== null) turnPowerSlider.value = String(turnPower)
+    const drag = clampSliderValue(tuning.dragScale, sliderRange(dragSlider))
+    if (drag !== null) dragSlider.value = String(drag)
+
+    const carRatioOption = getCarRatioById(carRatioSelect.value)
+    engine.setCarRatio(carRatioOption.ratio, carRatioOption.widthScale)
+    engine.setFloorMaterial(getFloorMaterialById(floorMaterialSelect.value))
+    updateMotorTuning() // 모터 슬라이더 표시 문구 + engine.setMotorTuning + 바닥재질 정보문구까지 갱신
+
+    // 재실행도 "설정을 바꾼 것"이므로 새로고침 후에도 같은 상태가 남는다(다른 설정 변경과 동일하게).
+    persistUiSettings()
+  }
+
   /*
    * ---- 기록에서 재실행 ----
    * 저장된 mazeSnapshot으로 그때의 미로를 복원하고, 그 주행에 쓴 코드를 편집기에 되살린다.
    * 미로 식별자는 기록의 mazeId에서 지문을 뗀 기준 이름을 그대로 쓴다 - 그래야 재실행 결과가
    * 원래 기록과 같은 미로로 묶여 비교표에서 나란히 비교된다.
+   * F5(4-8): 미로/코드뿐 아니라 tuning(차체·바닥·모터)까지 복원한다 - 예전에는 다른 설정으로
+   * 재실행되어 "다시 실행"인데도 결과가 재현되지 않는 게 사실상 버그였다(PRD 7-5 (3)).
    */
   function rerunFromResult(result) {
     if (!result?.mazeSnapshot) {
@@ -978,6 +1049,11 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       label: result.mazeLabel || '기록의 미로',
     })
 
+    // F5(4-8): 차체 비율/바닥 재질/모터 튜닝을 그때 값으로 되돌린다. loadMaze **다음에** 해야
+    // 한다 - loadMaze(→ engine.loadMaze → _resetCarToMazeStart)가 지금 corridorWidthRatio로
+    // 차를 다시 세팅하므로, 순서가 바뀌면 새 미로가 복원 전 차체 설정으로 잠깐 세팅된다.
+    restoreTuningFromResult(result.tuning)
+
     // 알고리즘 선택과 코드를 그때 상태로 되돌린다. 코드 전문이 남아 있으므로 예제를 고쳐서
     // 낸 결과도 정확히 재현된다(예제 원본으로 덮어쓰지 않는다).
     if (result.algorithmId && [...exampleSelect.options].some((option) => option.value === result.algorithmId)) {
@@ -999,8 +1075,12 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       })
       .catch(() => {})
 
+    // F5(4-8): tuning이 없는(v1 승격) 기록은 설정을 복원하지 못했다는 사실을 알린다 -
+    // 그렇지 않으면 "다시 실행했는데 결과가 다르네?"를 사용자가 스스로 이상하다고만 느끼고
+    // 원인을 알 수 없다.
+    const tuningNote = result.tuning ? '' : ' (이 기록엔 설정 정보가 없어 미로/코드만 복원했습니다)'
     setMazeEditStatus(
-      `기록(${result.algorithmLabel})의 미로와 코드를 불러왔습니다. "자동주행"을 켜고 "주행 시작"을 누르세요.`,
+      `기록(${result.algorithmLabel})의 미로·설정·코드를 불러왔습니다${tuningNote}. "자동주행"을 켜고 "주행 시작"을 누르세요.`,
     )
   }
 
