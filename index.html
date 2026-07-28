@@ -237,7 +237,17 @@
                   <span id="sensor-config-summary" class="sensor-config-summary">기본 배치 · 5개 활성</span>
                 </summary>
                 <div class="sensor-config-list" id="sensor-config-list"></div>
-                <button type="button" id="sensor-config-reset" class="btn btn-outline">기본값으로</button>
+                <p id="sensor-placement-status" class="sensor-placement-status" role="status" aria-live="polite">
+                  이동할 센서를 선택한 뒤 위치 조정을 시작하세요.
+                </p>
+                <div class="sensor-placement-actions">
+                  <button type="button" id="sensor-placement-edit" class="btn btn-outline">센서 위치 조정</button>
+                  <div id="sensor-placement-commit-actions" class="sensor-placement-commit-actions hidden">
+                    <button type="button" id="sensor-placement-save" class="btn btn-primary">센서 위치 저장</button>
+                    <button type="button" id="sensor-placement-cancel" class="btn btn-outline">취소</button>
+                  </div>
+                  <button type="button" id="sensor-config-reset" class="btn btn-quiet">기본값으로</button>
+                </div>
               </details>
 
               <p id="sensor-warning-banner" class="status-line status-line-warning hidden" role="status"></p>

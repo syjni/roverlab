@@ -18,7 +18,13 @@
  */
 import { getAllWallSegments } from '../maze/wallSegments.js'
 import { checkCollision } from './collision.js'
-import { SENSOR_NAMES, DEFAULT_SENSOR_CONFIG, degToRad, normalizeSensorConfig } from './sensorConfig.js'
+import {
+  SENSOR_NAMES,
+  DEFAULT_SENSOR_CONFIG,
+  degToRad,
+  normalizeSensorConfig,
+  resolveSensorOrigin,
+} from './sensorConfig.js'
 
 /**
  * 레이(origin + t*direction, t>=0)와 선분(x1,y1)-(x2,y2)의 교차 지점까지의 거리 t를 구한다.
@@ -43,17 +49,6 @@ function raySegmentDistance(ox, oy, dx, dy, x1, y1, x2, y2) {
  * offsetX/offsetY가 둘 다 0이면(기본값) 항상 (car.x, car.y)로 정확히 수렴한다 - cos/sin 값과
  * 무관하게 0 * anything = 0이기 때문이다.
  */
-function resolveSensorOrigin(car, offsetX, offsetY) {
-  const length = car.length ?? 0
-  const width = car.width ?? 0
-  const cosA = Math.cos(car.angle)
-  const sinA = Math.sin(car.angle)
-  return {
-    ox: car.x + offsetX * length * cosA - offsetY * width * sinA,
-    oy: car.y + offsetX * length * sinA + offsetY * width * cosA,
-  }
-}
-
 /**
  * 주의: 거리는 (오프셋이 0이면) 차량 "중심"에서, 오프셋이 있으면 그 장착 위치에서 벽까지
  * 측정한다. 충돌 판정은 차량을 반지름 r의 원으로 보므로, 실제로 부딪히기까지 남은 여유는
@@ -92,7 +87,7 @@ export function computeSensors(
     }
 
     const dir = car.angle + degToRad(entry.angle)
-    const { ox, oy } = resolveSensorOrigin(car, entry.offsetX, entry.offsetY)
+    const { x: ox, y: oy } = resolveSensorOrigin(car, entry.offsetX, entry.offsetY)
 
     // PRD 5-5: 오프셋으로 센서 원점이 벽 안쪽(또는 미로 바깥)으로 넘어간 경우, 원점 자체가
     // 이미 "막힌 지점"이므로 레이캐스팅 없이 distance 0을 바로 돌려준다.

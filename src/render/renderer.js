@@ -1,3 +1,5 @@
+import { resolveSensorOrigin } from '../car/sensorConfig.js'
+
 /*
  * 캔버스 바닥은 밝은 쿨그레이다(예전에는 다크 네이비였다).
  * 아래 값들은 style.css의 --sim-* 토큰(범례가 같은 색을 쓴다)과 반드시 함께 맞춘다.
@@ -21,6 +23,8 @@ const COLORS = {
   sensor: '#4fd8ef',
   sensorDot: '#ffffff',
   sensorDotRing: '#1d8ba6',
+  sensorOrigin: '#1d8ba6',
+  sensorOriginSelected: '#f28a0f',
   trail: 'rgba(245, 196, 81, 0.45)',
 };
 
@@ -168,7 +172,7 @@ export function renderSensors(ctx, car, sensors) {
   ctx.setLineDash([4, 4]);
 
   for (const reading of readings) {
-    drawLine(ctx, car.x, car.y, reading.endX, reading.endY);
+    drawLine(ctx, reading.originX ?? car.x, reading.originY ?? car.y, reading.endX, reading.endY);
   }
 
   // 흰 점만 찍으면 밝은 쿨그레이 바닥에서 사라진다(대비 1.2:1). 짙은 시안 링을 둘러서
@@ -186,4 +190,34 @@ export function renderSensors(ctx, car, sensors) {
   }
 
   ctx.restore();
+}
+
+/**
+ * 차체 위의 센서 장착점을 그린다. 평소에는 활성 센서만 작게 표시하고, 위치 조정 중에는
+ * 비활성 센서도 표시하며 선택한 센서를 큰 주황색 손잡이로 강조한다.
+ */
+export function renderSensorOrigins(ctx, car, sensorConfig, {
+  editing = false,
+  selectedSensor = 'front',
+} = {}) {
+  if (!sensorConfig) return
+  const entries = Object.entries(sensorConfig)
+    .filter(([, entry]) => editing || entry.enabled)
+    .sort(([name]) => (name === selectedSensor ? 1 : -1))
+  const width = car.width ?? (car.radius ?? 15) * 2
+
+  ctx.save()
+  for (const [name, entry] of entries) {
+    const { x, y } = resolveSensorOrigin(car, entry.offsetX, entry.offsetY)
+    const selected = editing && name === selectedSensor
+    const radius = selected ? Math.max(5, width * 0.2) : Math.max(2.5, width * 0.09)
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fillStyle = selected ? COLORS.sensorOriginSelected : COLORS.sensorDot
+    ctx.strokeStyle = selected ? '#9a5200' : COLORS.sensorOrigin
+    ctx.lineWidth = selected ? Math.max(2, width * 0.07) : Math.max(1, width * 0.04)
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.restore()
 }

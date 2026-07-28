@@ -1,4 +1,4 @@
-import { renderMaze, renderCar, renderSensors, renderTrail } from '../render/renderer.js'
+import { renderMaze, renderCar, renderSensors, renderSensorOrigins, renderTrail } from '../render/renderer.js'
 import { computeSensors } from '../car/sensors.js'
 import { PRESETS, RANDOM_SIZE_OPTIONS, getPresetById, getRandomSizeById, generateRandomMaze } from '../maze/mazeCatalog.js'
 import {
@@ -56,7 +56,11 @@ import {
 } from './telemetryUi.js'
 import { toRunMetricsView } from './runMetricsUi.js'
 import { createSensorConfigPanel } from './sensorConfigPanel.js'
-import { isDefaultSensorConfig } from '../car/sensorConfig.js'
+import {
+  isDefaultSensorConfig,
+  resolveSensorOffsets,
+  resolveSensorOrigin,
+} from '../car/sensorConfig.js'
 
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
@@ -284,8 +288,16 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const sensorConfigSummary = document.querySelector('#sensor-config-summary')
   const sensorConfigReset = document.querySelector('#sensor-config-reset')
   const sensorWarningBanner = document.querySelector('#sensor-warning-banner')
+  const sensorPlacementEdit = document.querySelector('#sensor-placement-edit')
+  const sensorPlacementSave = document.querySelector('#sensor-placement-save')
+  const sensorPlacementCancel = document.querySelector('#sensor-placement-cancel')
+  const sensorPlacementCommitActions = document.querySelector('#sensor-placement-commit-actions')
+  const sensorPlacementStatus = document.querySelector('#sensor-placement-status')
 
   let currentSensorConfig = normalizeSensorConfig(null)
+  let sensorPlacementEditing = false
+  let sensorPlacementBeforeEdit = null
+  let draggingSensorName = null
   const sensorConfigPanel = createSensorConfigPanel({
     container: sensorConfigList,
     summary: sensorConfigSummary,
@@ -298,7 +310,12 @@ export function mountSimulatorPage({ onFatalError } = {}) {
         sensorWarningBanner.textContent = ''
         sensorWarningBanner.classList.add('hidden')
       }
-      persistUiSettings()
+      if (!sensorPlacementEditing) persistUiSettings()
+    },
+    onSelect(name) {
+      if (sensorPlacementEditing) {
+        setSensorPlacementStatus(`${sensorLabel(name)} 센서의 주황색 점을 드래그하세요.`)
+      }
     },
   })
   engine.onSensorWarning = (message) => {
@@ -458,6 +475,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    * 한 번에 잃는 건 놀라운 동작이다.
    */
   function resetVehicleSettingsToDefaults() {
+    cancelSensorPlacement({ announce: false })
     const defaultRatioOption = getCarRatioById(DEFAULT_CAR_RATIO_ID)
     carRatioSelect.value = defaultRatioOption.id
     engine.setCarRatio(defaultRatioOption.ratio, defaultRatioOption.widthScale)
@@ -701,6 +719,73 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     )
   }
 
+  function sensorLabel(name) {
+    return {
+      front: '전방',
+      left: '좌측',
+      right: '우측',
+      rightForward: '우전방',
+      rear: '후방',
+    }[name] ?? name
+  }
+
+  function setSensorPlacementStatus(message) {
+    if (sensorPlacementStatus) sensorPlacementStatus.textContent = message
+  }
+
+  function syncSensorPlacementUi() {
+    canvas.dataset.sensorEditing = String(sensorPlacementEditing)
+    canvas.dataset.sensorDragging = String(Boolean(draggingSensorName))
+    sensorPlacementEdit?.classList.toggle('hidden', sensorPlacementEditing)
+    sensorPlacementCommitActions?.classList.toggle('hidden', !sensorPlacementEditing)
+    sensorConfigPanel.setPlacementEditing(sensorPlacementEditing)
+    if (sensorPlacementEdit) sensorPlacementEdit.setAttribute('aria-pressed', String(sensorPlacementEditing))
+    updateRunUi()
+  }
+
+  function startSensorPlacement() {
+    if (engine.runManager.isRunning()) {
+      setSensorPlacementStatus('주행 중에는 센서 위치를 조정할 수 없습니다.')
+      return
+    }
+    sensorPlacementBeforeEdit = normalizeSensorConfig(currentSensorConfig)
+    sensorPlacementEditing = true
+    draggingSensorName = null
+    setActiveTool('none')
+    stageTabs.select?.('canvas')
+    syncSensorPlacementUi()
+    const selected = sensorConfigPanel.getSelectedSensor()
+    setSensorPlacementStatus(`${sensorLabel(selected)} 센서의 주황색 점을 드래그한 뒤 저장하세요.`)
+  }
+
+  function saveSensorPlacement() {
+    if (!sensorPlacementEditing) return
+    sensorPlacementEditing = false
+    sensorPlacementBeforeEdit = null
+    draggingSensorName = null
+    syncSensorPlacementUi()
+    persistUiSettings()
+    setSensorPlacementStatus('센서 위치를 저장했습니다.')
+  }
+
+  function cancelSensorPlacement({ announce = true } = {}) {
+    if (!sensorPlacementEditing) return
+    if (sensorPlacementBeforeEdit) {
+      currentSensorConfig = normalizeSensorConfig(sensorPlacementBeforeEdit)
+      sensorConfigPanel.setConfig(currentSensorConfig)
+      engine.setSensorConfig(currentSensorConfig)
+    }
+    sensorPlacementEditing = false
+    sensorPlacementBeforeEdit = null
+    draggingSensorName = null
+    syncSensorPlacementUi()
+    if (announce) setSensorPlacementStatus('센서 위치 변경을 취소했습니다.')
+  }
+
+  sensorPlacementEdit?.addEventListener('click', startSensorPlacement)
+  sensorPlacementSave?.addEventListener('click', saveSensorPlacement)
+  sensorPlacementCancel?.addEventListener('click', () => cancelSensorPlacement())
+
   for (const button of mazeToolButtons) {
     button.addEventListener('click', () => setActiveTool(button.dataset.mazeTool))
   }
@@ -734,7 +819,36 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    * 레티나에서 2배 어긋난다. 이벤트를 캔버스에만 붙이는 것도 중요하다 - .maze-stage는 정사각형
    * 스테이지라서 직사각형 미로에서는 캔버스가 그 안에 중앙 정렬되어 offset이 어긋난다.
    */
+  function canvasEventPoint(event) {
+    const rect = canvas.getBoundingClientRect()
+    return canvasPointToMazePoint({
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      rectWidth: rect.width,
+      rectHeight: rect.height,
+      mazePixelWidth: engine.maze.pixelWidth,
+      mazePixelHeight: engine.maze.pixelHeight,
+    })
+  }
+
   canvas.addEventListener('pointerdown', (event) => {
+    if (sensorPlacementEditing) {
+      const point = canvasEventPoint(event)
+      if (!point) return
+      const selected = sensorConfigPanel.getSelectedSensor()
+      const entry = currentSensorConfig[selected]
+      const origin = resolveSensorOrigin(engine.car, entry.offsetX, entry.offsetY)
+      const hitRadius = Math.max(8, engine.car.width * 0.28)
+      if (Math.hypot(point.x - origin.x, point.y - origin.y) > hitRadius) {
+        setSensorPlacementStatus(`${sensorLabel(selected)} 센서의 주황색 점을 잡아 드래그하세요.`)
+        return
+      }
+      draggingSensorName = selected
+      canvas.setPointerCapture?.(event.pointerId)
+      syncSensorPlacementUi()
+      event.preventDefault()
+      return
+    }
     if (activeTool === 'none') return
     // 도구 버튼은 실행 중에 disabled지만, 그 사이 클릭이 들어오는 경로를 여기서도 막는다.
     // 차가 있는 칸에 벽을 세우면 매 프레임 충돌로 영구 정지하고 하드 모드는 즉시 실패한다.
@@ -743,15 +857,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       return
     }
 
-    const rect = canvas.getBoundingClientRect()
-    const point = canvasPointToMazePoint({
-      offsetX: event.clientX - rect.left,
-      offsetY: event.clientY - rect.top,
-      rectWidth: rect.width,
-      rectHeight: rect.height,
-      mazePixelWidth: engine.maze.pixelWidth,
-      mazePixelHeight: engine.maze.pixelHeight,
-    })
+    const point = canvasEventPoint(event)
     if (!point) return // 코드 탭 등으로 rect가 0인 경우
 
     const edit = resolveMazeEdit({ maze: engine.maze, tool: activeTool, x: point.x, y: point.y })
@@ -768,6 +874,42 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
     onMazeEdited(edit)
   })
+
+  canvas.addEventListener('pointermove', (event) => {
+    if (!sensorPlacementEditing || !draggingSensorName) return
+    const point = canvasEventPoint(event)
+    if (!point) return
+    const offsets = resolveSensorOffsets(engine.car, point.x, point.y)
+    currentSensorConfig = normalizeSensorConfig({
+      ...currentSensorConfig,
+      [draggingSensorName]: {
+        ...currentSensorConfig[draggingSensorName],
+        ...offsets,
+      },
+    })
+    engine.setSensorConfig(currentSensorConfig)
+    sensorConfigPanel.setConfig(currentSensorConfig)
+    setSensorPlacementStatus(
+      `${sensorLabel(draggingSensorName)}: 앞뒤 ${formatSignedOffset(offsets.offsetX)} · 좌우 ${formatSignedOffset(offsets.offsetY)}`,
+    )
+    event.preventDefault()
+  })
+
+  function stopSensorDrag(event) {
+    if (!draggingSensorName) return
+    draggingSensorName = null
+    if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+    syncSensorPlacementUi()
+    setSensorPlacementStatus('위치를 확인한 뒤 ‘센서 위치 저장’을 누르세요.')
+  }
+
+  canvas.addEventListener('pointerup', stopSensorDrag)
+  canvas.addEventListener('pointercancel', stopSensorDrag)
+
+  function formatSignedOffset(value) {
+    if (value === 0) return '0.00'
+    return `${value > 0 ? '+' : ''}${value.toFixed(2)}`
+  }
 
   /*
    * ---- 저장된 미로 목록 ----
@@ -1072,7 +1214,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     runStatusLabel.dataset.status = engine.runManager.status
     runTimerLabel.textContent = `${(engine.runManager.elapsedMs / 1000).toFixed(2)}초`
     const isRunning = engine.runManager.isRunning()
-    startRunBtn.disabled = isRunning
+    startRunBtn.disabled = isRunning || sensorPlacementEditing
     if (startRunLabel) startRunLabel.textContent = isRunning ? '실행 중' : '주행 시작'
     // 주행 판정 중에는 모드를 바꿀 수 없게 막는다 (중간 변경 방지).
     if (runModeSelect) runModeSelect.disabled = isRunning
@@ -1080,9 +1222,14 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     // 매 프레임 충돌 판정이 걸려 영구 정지하고(하드 모드는 즉시 실패) 충돌 지표도 부풀어 오른다.
     for (const button of mazeToolButtons) button.disabled = isRunning
     if (saveMazeBtn) saveMazeBtn.disabled = isRunning
+    if (sensorPlacementEdit) sensorPlacementEdit.disabled = isRunning
   }
 
   startRunBtn.addEventListener('click', () => {
+    if (sensorPlacementEditing) {
+      setSensorPlacementStatus('센서 위치를 저장하거나 취소한 뒤 주행을 시작하세요.')
+      return
+    }
     // 편집으로 도착 불가/출발점 봉쇄가 된 미로는 여기서 막는다. 그대로 시작하면 "왜 안 가는지
     // 알 수 없는" 시간 초과로 끝나고, 그 결과가 RunHistory에 그대로 쌓인다.
     const problems = renderMazeProblems()
@@ -1391,6 +1538,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       renderTrail(ctx, engine.trail, engine.car.width)
       renderSensors(ctx, engine.car, sensors)
       renderCar(ctx, engine.car)
+      renderSensorOrigins(ctx, engine.car, currentSensorConfig, {
+        editing: sensorPlacementEditing,
+        selectedSensor: sensorConfigPanel.getSelectedSensor(),
+      })
     } catch (err) {
       // 렌더 루프 안에서 예상 못한 예외가 나면 조용히 멈추는 대신 사용자에게 알리고 루프를 중단한다.
       // (여기서 requestAnimationFrame을 다시 부르지 않으므로 같은 에러가 매 프레임 반복되지 않는다.)

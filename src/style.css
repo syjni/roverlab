@@ -622,11 +622,11 @@ h3 {
 
 .sensor-config-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(72px, 0.8fr) auto;
   align-items: center;
   gap: 9px;
-  min-height: 32px;
-  padding: 5px 8px;
+  min-height: 48px;
+  padding: 7px 8px;
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   background: var(--card);
@@ -634,9 +634,26 @@ h3 {
   font-size: 11.5px;
 }
 
-.sensor-config-name {
+.sensor-config-row[data-selected='true'] {
+  border-color: #78b9ca;
+  box-shadow: 0 0 0 2px rgba(29, 139, 166, 0.12);
+}
+
+.sensor-config-select {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text-h);
+  font: inherit;
   font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sensor-config-select[aria-pressed='true'] {
+  background: #e7f5f8;
+  color: #176f85;
 }
 
 .sensor-config-state {
@@ -644,21 +661,87 @@ h3 {
   font-size: 10.5px;
 }
 
-.sensor-config-row input[type='checkbox'] {
+.sensor-config-enabled {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sensor-config-enabled input[type='checkbox'] {
   width: 16px;
   height: 16px;
   accent-color: var(--cobalt);
   cursor: pointer;
 }
 
-.sensor-config-row input[type='checkbox']:disabled {
+.sensor-config-row input:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.sensor-config-panel > .btn {
-  width: calc(100% - 18px);
-  margin: 0 9px 9px;
+.sensor-config-angle {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.sensor-config-angle input {
+  width: 100%;
+  accent-color: var(--cobalt);
+}
+
+.sensor-config-angle output,
+.sensor-config-offset {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.sensor-config-angle output {
+  color: var(--text-h);
+  text-align: right;
+}
+
+.sensor-config-offset {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.sensor-placement-status {
+  margin: 0 9px 8px;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.sensor-placement-actions {
+  display: grid;
+  gap: 6px;
+  padding: 0 9px 9px;
+}
+
+.sensor-placement-actions > .btn,
+.sensor-placement-commit-actions .btn {
+  width: 100%;
+}
+
+.sensor-placement-commit-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+#maze-canvas[data-sensor-editing='true'] {
+  cursor: grab;
+  touch-action: none;
+}
+
+#maze-canvas[data-sensor-dragging='true'] {
+  cursor: grabbing;
 }
 
 /* ---- 미로 도구 (편집 도구 세그먼트 · 문제 목록) ---- */

@@ -92,6 +92,36 @@ export function degToRad(deg) {
   return (deg * Math.PI) / 180
 }
 
+/** 차량 로컬 오프셋(차체 치수 비율)을 캔버스의 월드 좌표로 바꾼다. */
+export function resolveSensorOrigin(car, offsetX = 0, offsetY = 0) {
+  const length = car.length ?? 0
+  const width = car.width ?? 0
+  const cosA = Math.cos(car.angle)
+  const sinA = Math.sin(car.angle)
+  return {
+    x: car.x + offsetX * length * cosA - offsetY * width * sinA,
+    y: car.y + offsetX * length * sinA + offsetY * width * cosA,
+  }
+}
+
+/** 캔버스의 월드 좌표를 차량 로컬 오프셋으로 되돌리고 0.05 단위로 맞춘다. */
+export function resolveSensorOffsets(car, x, y) {
+  const length = car.length || 1
+  const width = car.width || 1
+  const dx = x - car.x
+  const dy = y - car.y
+  const cosA = Math.cos(car.angle)
+  const sinA = Math.sin(car.angle)
+  const snap = (value) => {
+    const clamped = Math.min(OFFSET_MAX, Math.max(OFFSET_MIN, value))
+    return Number((Math.round(clamped / OFFSET_STEP) * OFFSET_STEP).toFixed(2))
+  }
+  return {
+    offsetX: snap((dx * cosA + dy * sinA) / length),
+    offsetY: snap((-dx * sinA + dy * cosA) / width),
+  }
+}
+
 /**
  * config가 DEFAULT_SENSOR_CONFIG와 값이 같은지(깊은 비교). F5(RunResult.tuning.sensorConfig)가
  * "기본값과 같으면 null로 저장한다"는 PRD 7-3 규칙을 지키는 데 쓴다 - 5센서 × 4필드를 매
