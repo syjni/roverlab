@@ -10,7 +10,7 @@
 //
 // 재현성: 미로 3종(practice=프리셋/시드 60728, medium=10x10/시드 20260728, large=14x14/시드 42)에
 // 시드가 박혀 있어 몇 번을 돌려도 같은 결과가 나온다. ratio([0.35, 0.4, 0.45, 0.5]) x 미로 3종 x
-// 예제 알고리즘 4종 = 48회 스윕이 기본 동작이다.
+// 예제 알고리즘 5종 = 60회 스윕이 기본 동작이다.
 
 import { Car } from '../src/car/Car.js'
 import { checkCarCollision } from '../src/car/collision.js'
@@ -22,6 +22,7 @@ import { extractDriveFunction } from '../src/worker/driveCode.js'
 import { validateDriveResult } from '../src/car/driveContract.js'
 import { RunManager, isCarAtGoal } from '../src/game/RunManager.js'
 import { EXAMPLE_ALGORITHMS } from '../src/examples/exampleAlgorithms.js'
+import { pathToFileURL } from 'node:url'
 
 // ─────────────────────────────────────────────────────────────────────────
 // 진단 1) 목표까지 셀 단위 최단거리 필드 (BFS, 벽을 존중한다).
@@ -166,7 +167,7 @@ function run(maze, ratio, carRatio, exampleId, maxSteps = 4000) {
     })
     const input = validateDriveResult(raw)
 
-    // 진단: 예제 4종 모두 "회전 커밋 중"에는 forward를 켜지 않고 회전만 한다
+    // 진단: 예제 5종 모두 "회전 커밋 중"에는 forward를 켜지 않고 회전만 한다
     // (R9-2 이전엔 {left:true}/{right:true}, R9-2 이후엔 {steer:±r}로 표현이 바뀌었다 -
     // exampleAlgorithms.js 참고). "forward가 꺼진 채 회전 신호(불리언 또는 steer)만 있음"을
     // 커밋 회전으로 보면, driveFn 내부 상태(turnRemaining)를 들여다보지 않고도 두 표현
@@ -249,12 +250,21 @@ function axisDeviation(angleDeg) {
 export { run, computeGoalDistanceField, diagnoseCarCollision, axisDeviation }
 
 // ─────────────────────────────────────────────────────────────────────────
-// CLI 진입점: 이 파일을 직접 실행하면 12조합 x ratio 스윕 회를 돌려 사람이 읽을 표 +
+// CLI 진입점: 이 파일을 직접 실행하면 15조합 x ratio 스윕 회를 돌려 사람이 읽을 표 +
 // 기계가 읽을 JSON을 함께 stdout에 낸다. ratio 목록은 CLI 인자로 덮어쓸 수 있다
 // (예: node scripts/drive-measurement.mjs 0.2,0.25,0.35,0.4,0.45,0.5) - R9-2에서
 // 클리어런스가 남은 요인인지 보려고 낮은 ratio까지 확장해 돌리는 용도.
 // ─────────────────────────────────────────────────────────────────────────
-const isMain = process.argv[1] && import.meta.url === new URL(process.argv[1], 'file:').href
+/**
+ * npm이 넘기는 Windows 절대 경로(C:\...)를 `new URL(path, 'file:')`로 비교하면
+ * 역슬래시가 URL 경로로 정규화되지 않아 CLI 본체가 조용히 건너뛰어진다.
+ * pathToFileURL을 사용해 플랫폼에 맞는 file URL로 바꾼 뒤 비교한다.
+ */
+export function isDirectExecution(entryPath, moduleUrl = import.meta.url) {
+  return Boolean(entryPath) && moduleUrl === pathToFileURL(entryPath).href
+}
+
+const isMain = isDirectExecution(process.argv[1])
 if (isMain) {
   const ratios = process.argv[2] ? process.argv[2].split(',').map(Number) : [0.35, 0.4, 0.45, 0.5]
   const mazes = {
