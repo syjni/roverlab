@@ -51,6 +51,27 @@ const RUN_STATUS_LABEL = {
 }
 
 /**
+ * 센서 HUD 카드 5개(4-2: drive(sensor)가 넘기는 5방향 전부를 화면에서 확인할 수 있어야 한다).
+ * key는 computeSensors()가 돌려주는 sensors 객체의 키와 같다. idPart는 index.html의
+ * `#sensor-<idPart>`/`-state`/`-metric` id 접두어다(rightForward만 케밥 표기라 다르다).
+ *
+ * 데이터 주도로 둔 이유(4-2 판단(2)): 이미 updateTelemetry는 "이름 배열을 순회하며 같은 3개
+ * 필드를 갱신"하는 구조였다 - front/left/right 3개를 5개로 늘리는 것 자체는 이 배열에 항목만
+ * 추가하면 끝난다. 곧 4-12(센서 on/off)가 SENSOR_STATE.DISABLED를 추가하면, 이 배열을 도는
+ * 같은 루프 한 곳만 고치면 되고 5군데를 따로 손볼 필요가 없다. sensorMetrics 조회 객체
+ * 자체를 만드는 부분(DOM querySelector 3개짜리 블록)까지는 반복문으로 뽑아냈지만, 그 이상의
+ * 구조 변경(예: 센서 카드 자체를 JS로 동적 생성)은 이번 작업 범위를 넘는다고 판단해 하지
+ * 않았다 - index.html의 정적 마크업은 그대로 두었다.
+ */
+const SENSOR_HUD_KEYS = [
+  { key: 'front', idPart: 'front' },
+  { key: 'left', idPart: 'left' },
+  { key: 'right', idPart: 'right' },
+  { key: 'rightForward', idPart: 'right-forward' },
+  { key: 'rear', idPart: 'rear' },
+]
+
+/**
  * 시뮬레이터 워크스페이스(index.html)를 부트스트랩한다.
  *
  * Phase 1 리팩터링: 원래 main.js 하나가 DOM 조회, 이벤트 배선, 시뮬레이션 루프, 캔버스 리사이즈,
@@ -92,22 +113,13 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     onChange: () => persistUiSettings(),
   })
 
-  const sensorMetrics = {
-    front: {
-      value: document.querySelector('#sensor-front'),
-      state: document.querySelector('#sensor-front-state'),
-      container: document.querySelector('#sensor-front-metric'),
-    },
-    left: {
-      value: document.querySelector('#sensor-left'),
-      state: document.querySelector('#sensor-left-state'),
-      container: document.querySelector('#sensor-left-metric'),
-    },
-    right: {
-      value: document.querySelector('#sensor-right'),
-      state: document.querySelector('#sensor-right-state'),
-      container: document.querySelector('#sensor-right-metric'),
-    },
+  const sensorMetrics = {}
+  for (const { key, idPart } of SENSOR_HUD_KEYS) {
+    sensorMetrics[key] = {
+      value: document.querySelector(`#sensor-${idPart}`),
+      state: document.querySelector(`#sensor-${idPart}-state`),
+      container: document.querySelector(`#sensor-${idPart}-metric`),
+    }
   }
   const vehicleSpeed = document.querySelector('#vehicle-speed')
   const vehicleHeading = document.querySelector('#vehicle-heading')
@@ -1099,10 +1111,12 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   function updateTelemetry(sensors) {
-    for (const direction of ['front', 'left', 'right']) {
-      const metric = sensorMetrics[direction]
-      const distance = sensors[direction]?.distance
-      const state = getSensorState(distance, engine.maze.cellSize)
+    for (const { key } of SENSOR_HUD_KEYS) {
+      const metric = sensorMetrics[key]
+      const distance = sensors[key]?.distance
+      // rightForward(55° 대각)는 front/left/right/rear와 다른 문턱을 쓴다 - telemetryUi.js의
+      // getSensorState 판단(1) 주석 참고.
+      const state = getSensorState(distance, engine.maze.cellSize, key)
 
       setText(metric.value, formatSensorDistance(distance))
       setText(metric.state, SENSOR_STATE_LABEL[state])
