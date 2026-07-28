@@ -22,7 +22,12 @@
  * 버리고 버린 개수만 남긴다.
  */
 
-import { RUN_RESULT_VERSION, DEFAULT_HISTORY_LIMIT, isRecordableStatus } from '../game/RunHistory.js'
+import {
+  DEFAULT_HISTORY_LIMIT,
+  isRecordableStatus,
+  isSupportedRunResultVersion,
+  upgradeRunResult,
+} from '../game/RunHistory.js'
 
 export const RUN_HISTORY_KEY = 'roverlab.runHistory.v1'
 export const COMPARE_KEY = 'roverlab.compare.v1'
@@ -34,10 +39,15 @@ const TRIM_STEP = 2
  * 저장된 항목 하나가 쓸 만한지. `deserializeMaze` 같은 강한 검증은 하지 않는다 -
  * mazeSnapshot이 깨졌더라도 지표/시간 비교는 여전히 유효하고, 미로 복원은 재실행 시점에
  * 따로 검증하기 때문이다.
+ *
+ * F5: 버전을 정확히 일치시키지 않고 `isSupportedRunResultVersion`(1~RUN_RESULT_VERSION)으로
+ * 완화했다 - v1 기록을 여기서 버리면 load()가 승격(upgradeRunResult)할 기회 자체가 없어져
+ * PRD 7-4 "v1 기록을 조용히 날리지 않는다" 방침이 깨진다. 범위 밖 버전(0, 99 등 미래/손상
+ * 값)은 여전히 거부한다.
  */
 function isUsableResult(result) {
   if (!result || typeof result !== 'object') return false
-  if (result.version !== RUN_RESULT_VERSION) return false
+  if (!isSupportedRunResultVersion(result.version)) return false
   if (typeof result.id !== 'string' || result.id === '') return false
   if (!isRecordableStatus(result.status)) return false
   if (!result.metrics || typeof result.metrics !== 'object') return false
@@ -93,7 +103,9 @@ export function createLocalRunHistoryStore({
         continue
       }
       seen.add(item.id)
-      usable.push(item)
+      // v1 기록은 여기서 tuning:null을 채워 v2로 승격한다 - "버리지 않는다"는 PRD 7-4
+      // 방침의 실제 지점. 이미 최신 버전이면 upgradeRunResult가 입력을 그대로 돌려준다.
+      usable.push(upgradeRunResult(item))
     }
     entries = usable.slice(0, limit)
   }
