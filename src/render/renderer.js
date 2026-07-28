@@ -150,20 +150,24 @@ export function renderTrail(ctx, trail, carWidth = 30) {
 
 /**
  * 센서 레이(차량 -> 감지된 벽 지점)와 끝점을 그린다 (3일차 시각화).
+ * F4(4-12): 꺼진 센서는 sensors[name]이 null이다(computeSensors 참고) - 빔도 끝점도 그리지
+ * 않는다("계산도 하지 않는다"는 원칙과 일관되게, 화면에도 아무 흔적을 남기지 않는다).
  * @param {CanvasRenderingContext2D} ctx
  * @param {{x:number, y:number}} car
- * @param {Record<string, {distance:number, endX:number, endY:number}>} sensors
+ * @param {Record<string, {distance:number, endX:number, endY:number}|null>} sensors
  */
 export function renderSensors(ctx, car, sensors) {
   // 센서 레이/점 크기도 차폭(car.width - 엔진이 이미 cellSize 비례로 정함)에 맞춰 그려서,
   // 미로가 커져 셀이 작아지면 센서 표시도 함께 작아지도록 한다.
   const width = car.width ?? (car.radius ?? 15) * 2;
+  const readings = Object.values(sensors).filter((reading) => reading !== null);
+
   ctx.save();
   ctx.strokeStyle = COLORS.sensor;
   ctx.lineWidth = Math.max(0.5, width * 0.05);
   ctx.setLineDash([4, 4]);
 
-  for (const reading of Object.values(sensors)) {
+  for (const reading of readings) {
     drawLine(ctx, car.x, car.y, reading.endX, reading.endY);
   }
 
@@ -174,7 +178,7 @@ export function renderSensors(ctx, car, sensors) {
   ctx.strokeStyle = COLORS.sensorDotRing;
   const dotRadius = Math.max(1, width * 0.1);
   ctx.lineWidth = Math.max(0.75, dotRadius * 0.45);
-  for (const reading of Object.values(sensors)) {
+  for (const reading of readings) {
     ctx.beginPath();
     ctx.arc(reading.endX, reading.endY, dotRadius, 0, Math.PI * 2);
     ctx.fill();

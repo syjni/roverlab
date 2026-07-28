@@ -230,6 +230,18 @@
                   <input type="range" id="drag-slider" min="0.5" max="1.5" step="0.05" value="1" />
                 </label>
               </div>
+
+              <details id="sensor-config-panel" class="sensor-config-panel">
+                <summary>
+                  센서 배치 설정
+                  <span id="sensor-config-summary" class="sensor-config-summary">기본 배치 · 5개 활성</span>
+                </summary>
+                <div class="sensor-config-list" id="sensor-config-list"></div>
+                <button type="button" id="sensor-config-reset" class="btn btn-outline">기본값으로</button>
+              </details>
+
+              <p id="sensor-warning-banner" class="status-line status-line-warning hidden" role="status"></p>
+
               <button id="reset-vehicle-settings-btn" class="btn btn-outline" type="button">
                 모두 기본값으로
               </button>

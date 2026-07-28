@@ -27,7 +27,18 @@
  * 잘못 복원되는 사고가 난다 - sensorConfig를 v2에 넣는 이유 자체가 이 사고를 미리 막기
  * 위해서다(PRD 8-1). normalizeSensorConfig는 필드 하나하나를 타입 검사해서 없거나 잘못된
  * 값만 기본값(전부 on)으로 채우므로, "없음"이 안전하게 "기본값(켜짐)"으로 해석된다.
+ *
+ * ## sensorConfig 정의는 여기 없다 (4-12/4-13 정리)
+ * 4-11 시점엔 F3/F4가 없어 DEFAULT_SENSOR_CONFIG/normalizeSensorConfig를 이 파일이 직접
+ * 들고 있었다. F4(4-12)부터는 sensors.js/SimulationEngine.js/sensorConfigPanel.js도 같은
+ * 정의(특히 "front는 끌 수 없다"는 도메인 규칙)를 알아야 하므로, 유일한 출처를
+ * `src/car/sensorConfig.js`로 옮기고 여기서는 재수출만 한다(아래 import/export). 두 곳에
+ * 정의를 두면 한쪽만 고치고 잊는 사고가 나기 때문이다 - 실제로 이번에 그 사고가 날 뻔했다
+ * (여기 있던 옛 normalizeSensorConfig는 front를 강제로 켜두는 규칙이 없었다).
  */
+import { DEFAULT_SENSOR_CONFIG, normalizeSensorConfig } from '../car/sensorConfig.js'
+
+export { DEFAULT_SENSOR_CONFIG, normalizeSensorConfig }
 
 /** v1 시절 키. 승격 후에는 읽기 전용(존재 확인 + 삭제)으로만 쓰인다. */
 export const UI_SETTINGS_KEY_V1 = 'roverlab.settings.v1'
@@ -35,57 +46,6 @@ export const UI_SETTINGS_KEY_V1 = 'roverlab.settings.v1'
 export const UI_SETTINGS_KEY = 'roverlab.settings.v2'
 /** 레코드에 남기는 스키마 세대 표시(참고용 - 승격 여부 판단 자체는 "어느 키에 있었는가"로 한다). */
 export const UI_SETTINGS_VERSION = 2
-
-/**
- * 센서 5종 기본 설정. F2(4-2) HUD가 이미 쓰고 있는 각도(sensors.js의 SENSOR_DEFS)와 맞춘
- * identity 값 - F3/F4(각도/오프셋 조작, on/off 토글)가 아직 없어 사용자가 실제로 바꿀 방법은
- * 없지만, PRD 8-1 스키마가 이 자리를 요구하므로 지금부터 온전한 기본 객체를 왕복 저장해 둔다
- * (4-12/4-13이 실제 UI만 붙이면 되고, 스키마를 v3로 또 올릴 필요가 없다).
- */
-export const DEFAULT_SENSOR_CONFIG = {
-  front: { angle: 0, offsetX: 0, offsetY: 0, enabled: true },
-  left: { angle: -90, offsetX: 0, offsetY: 0, enabled: true },
-  right: { angle: 90, offsetX: 0, offsetY: 0, enabled: true },
-  rightForward: { angle: 55, offsetX: 0, offsetY: 0, enabled: true },
-  rear: { angle: 180, offsetX: 0, offsetY: 0, enabled: true },
-}
-
-const SENSOR_ENTRY_FIELD_TYPE = { angle: 'number', offsetX: 'number', offsetY: 'number', enabled: 'boolean' }
-
-/** 센서 하나(예: front)의 저장값을 필드 단위로 검증·보정한다(RunHistory.js normalizeTuning과 같은 화이트리스트 방식). */
-function normalizeSensorEntry(raw, fallback) {
-  const normalized = {}
-  for (const [field, type] of Object.entries(SENSOR_ENTRY_FIELD_TYPE)) {
-    const value = raw && typeof raw === 'object' ? raw[field] : undefined
-    if (type === 'number') {
-      normalized[field] = typeof value === 'number' && Number.isFinite(value) ? value : fallback[field]
-    } else {
-      // enabled: 정확히 boolean일 때만 그 값을 믿는다. undefined/null/0/''을 "꺼짐"으로 오인하면
-      // - 이 정규화 함수가 막으려는 바로 그 사고("센서가 전부 꺼진 상태로 복원")가 재현된다.
-      normalized[field] = typeof value === 'boolean' ? value : fallback[field]
-    }
-  }
-  return normalized
-}
-
-/**
- * sensorConfig 전체(5개 센서)를 검증·보정한다. 알려진 센서 키/필드만 살아남고, 없거나 타입이
- * 안 맞는 값은 DEFAULT_SENSOR_CONFIG로 채운 완전한 객체를 돌려준다 - 절대 예외를 던지지 않는다.
- *
- * RunHistory.js의 normalizeTuning이 sensorConfig를 다루는 방식(있으면 얕게 "object인가"만
- * 확인)과 의도적으로 다르다 - 거긴 F3/F4 전까지 tuning.sensorConfig가 항상 null이라 얕은
- * 검사로 충분했지만, 여기 UI 설정 v2는 이번 커밋부터 실제 기본 객체가 채워진 채로 왕복
- * 저장되므로 센서 하나·필드 하나까지 들여다보지 않으면 "일부만 저장된 손상 값"이 그대로
- * 새 나갈 수 있다.
- */
-export function normalizeSensorConfig(raw) {
-  const normalized = {}
-  for (const key of Object.keys(DEFAULT_SENSOR_CONFIG)) {
-    const entry = raw && typeof raw === 'object' ? raw[key] : undefined
-    normalized[key] = normalizeSensorEntry(entry, DEFAULT_SENSOR_CONFIG[key])
-  }
-  return normalized
-}
 
 /** storage에서 key로 읽은 값을 파싱한다. 없거나 손상됐거나 배열/비객체면 null(호출부가 폴백). */
 function readSettingsObject(storage, key) {

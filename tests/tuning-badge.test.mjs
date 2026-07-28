@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import { createRunResult, DEFAULT_TUNING } from '../src/game/RunHistory.js'
 import { formatTuningBadge, isDifferentTuning, toCompareView, toRunResultRow } from '../src/ui/runHistoryUi.js'
+import { DEFAULT_SENSOR_CONFIG } from '../src/car/sensorConfig.js'
 
 /**
  * F5(4-7) — 비교표 설정 배지 + 정합성 경고 + ★ 조건.
@@ -67,10 +68,30 @@ test('formatTuningBadge: 차폭(carWidthScale)만 달라도 "기본"이 아니�
   assert.match(badge.text, /차폭35%/)
 })
 
+test('formatTuningBadge(4-12): 센서를 끈 기록은 활성 센서 개수를 표시한다', () => {
+  const sensorConfig = structuredClone(DEFAULT_SENSOR_CONFIG)
+  sensorConfig.rear.enabled = false
+  const badge = formatTuningBadge({ ...DEFAULT_TUNING, sensorConfig })
+  assert.equal(badge.variant, 'modified')
+  assert.match(badge.text, /센서 4\/5/)
+})
+
 test('isDifferentTuning: 차폭(carWidthScale)만 달라도 true (carRatioId는 같아도)', () => {
   const a = { ...DEFAULT_TUNING, carWidthScale: 0.5 }
   const b = { ...DEFAULT_TUNING, carWidthScale: 0.35 }
   assert.equal(isDifferentTuning(a, b), true)
+})
+
+test('isDifferentTuning(4-12): 센서 on/off 구성이 다르면 true', () => {
+  const fourSensors = structuredClone(DEFAULT_SENSOR_CONFIG)
+  fourSensors.rear.enabled = false
+  assert.equal(
+    isDifferentTuning(
+      { ...DEFAULT_TUNING, sensorConfig: DEFAULT_SENSOR_CONFIG },
+      { ...DEFAULT_TUNING, sensorConfig: fourSensors },
+    ),
+    true,
+  )
 })
 
 test('formatTuningBadge: title에 hover용 전체 문구가 들어간다', () => {

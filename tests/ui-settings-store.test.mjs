@@ -212,8 +212,17 @@ test('normalizeSensorConfig: enabled가 boolean이 아니면(0, undefined, "fals
 })
 
 test('normalizeSensorConfig: 명시적으로 enabled:false인 센서는 존중한다(정규화가 사용자의 실제 선택까지 지우면 안 된다)', () => {
+  // front는 F4(4-12)부터 절대 끌 수 없다는 별도 규칙이 생겼으므로(아래 테스트), 이 "일반적인
+  // off 존중" 검증은 그 규칙의 적용을 받지 않는 다른 센서(rear)로 확인한다.
+  const result = normalizeSensorConfig({ rear: { enabled: false } })
+  assert.equal(result.rear.enabled, false)
+})
+
+// F4(4-12): front는 예제 알고리즘 전부가 의존하므로 어떤 입력을 줘도 절대 꺼지지 않는다
+// (PRD 6-3) - 이건 위 "off 존중" 원칙보다 우선하는 도메인 불변식이라 이 테스트가 옳다.
+test('normalizeSensorConfig(4-12): front는 enabled:false를 줘도 항상 true로 강제된다', () => {
   const result = normalizeSensorConfig({ front: { enabled: false } })
-  assert.equal(result.front.enabled, false)
+  assert.equal(result.front.enabled, true)
 })
 
 test('normalizeSensorConfig: 알 수 없는 센서 키/필드는 조용히 버린다', () => {

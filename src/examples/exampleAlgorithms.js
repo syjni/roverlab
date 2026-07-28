@@ -24,6 +24,7 @@
  */
 
 const NAIVE_FORWARD_CODE = `// 단순 전진형 (베이스라인): 앞이 막히면 더 넓은 쪽으로 정확히 90도 회전 후 다시 전진.
+// 필요한 센서: front, left, right
 // 알고리즘다운 전략은 없지만, drive(sensor) API가 어떻게 동작하는지 확인하기 좋다.
 let turnRemaining = 0
 let turnDir = null
@@ -63,6 +64,7 @@ function drive(sensor) {
 `
 
 const LEFT_HAND_CODE = `// 좌수법(왼손 법칙): 왼쪽에 통로가 보이면 왼쪽으로, 아니면 직진, 그것도 막히면 우회전.
+// 필요한 센서: front, left, right
 let turnRemaining = 0
 let turnDir = null
 
@@ -107,6 +109,7 @@ function drive(sensor) {
 `
 
 const RIGHT_HAND_CODE = `// 우수법(오른손 법칙): 좌수법을 좌우 반전한 버전.
+// 필요한 센서: front, left, right
 let turnRemaining = 0
 let turnDir = null
 
@@ -151,6 +154,7 @@ function drive(sensor) {
 `
 
 const RIGHT_HAND_P_CODE = `// 우수법 + P제어 조향 (8일차: 실물 RC카 main.c의 wall_follow_right_p() 포팅판).
+// 필요한 센서: front, left, right, rightForward
 // 원본은 LiDAR 우측 벽까지 거리 오차에 비례해 좌/우 바퀴 PWM을 다르게 줘서(P제어) 부드럽게
 // 벽을 따라가고, 우측이 열리면 즉시 우회전, 다 막히면 180도로 탈출한다. 우리 drive(sensor)는
 // on/off뿐이라 이 비례 조향을 표현할 수 없었는데, steer(-1~1 연속값)를 추가해 포팅했다.
@@ -239,6 +243,7 @@ function drive(sensor) {
 `
 
 const OBSTACLE_AVOID_CODE = `// 장애물 회피 (열린 방향 선택, R4): 좌수법/우수법처럼 정해진 손 규칙이 없다.
+// 필요한 센서: front, left, right, rightForward, rear
 // 그때그때 5센서(front/left/right/rightForward/rear)를 보고 반응한다.
 // - 직진 중엔 그냥 전진만 한다(steer 없음). 처음엔 좌우 벽까지 거리 차이(right-left)를
 //   steer로 계속 먹여서 중앙 정렬을 시도했는데, 실측(트레이스)해보니 이 신호는

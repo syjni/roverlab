@@ -55,6 +55,8 @@ import {
   getSensorState,
 } from './telemetryUi.js'
 import { toRunMetricsView } from './runMetricsUi.js'
+import { createSensorConfigPanel } from './sensorConfigPanel.js'
+import { isDefaultSensorConfig } from '../car/sensorConfig.js'
 
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
@@ -278,12 +280,32 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const turnPowerValue = document.querySelector('#turn-power-value')
   const dragValue = document.querySelector('#drag-value')
   const resetVehicleSettingsBtn = document.querySelector('#reset-vehicle-settings-btn')
+  const sensorConfigList = document.querySelector('#sensor-config-list')
+  const sensorConfigSummary = document.querySelector('#sensor-config-summary')
+  const sensorConfigReset = document.querySelector('#sensor-config-reset')
+  const sensorWarningBanner = document.querySelector('#sensor-warning-banner')
 
-  // 4-11(PRD 8-1): sensorConfig - F3/F4(센서 각도/오프셋/on-off 조작 UI)가 아직 없어 이 값을
-  // 직접 바꿀 화면 컨트롤은 없다. 그래도 v2 설정 스키마가 이 필드를 요구하므로, 복원된 값을
-  // 여기 담아뒀다가 저장할 때 그대로 다시 흘려보낸다("정규화 + 왕복 저장만" - UI 배선 없음).
-  // F3/F4가 들어오면 이 변수 대신 그 UI의 실제 상태를 currentUiSettings()가 읽으면 된다.
   let currentSensorConfig = normalizeSensorConfig(null)
+  const sensorConfigPanel = createSensorConfigPanel({
+    container: sensorConfigList,
+    summary: sensorConfigSummary,
+    resetButton: sensorConfigReset,
+    initialConfig: currentSensorConfig,
+    onChange(config) {
+      currentSensorConfig = config
+      engine.setSensorConfig(config)
+      if (sensorWarningBanner) {
+        sensorWarningBanner.textContent = ''
+        sensorWarningBanner.classList.add('hidden')
+      }
+      persistUiSettings()
+    },
+  })
+  engine.onSensorWarning = (message) => {
+    if (!sensorWarningBanner) return
+    sensorWarningBanner.textContent = message
+    sensorWarningBanner.classList.remove('hidden')
+  }
 
   for (const option of CAR_RATIO_OPTIONS) {
     const el = document.createElement('option')
@@ -455,10 +477,13 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     dragSlider.value = '1'
     updateMotorTuning()
 
-    // sensorConfig: F3/F4 UI가 없어 화면에 반영할 곳은 없지만, "모두 기본값으로"가 저장된
-    // 값까지 기본으로 되돌리는 이상 이 필드도 예외가 아니다 - normalizeSensorConfig(null)이
-    // 완전한 기본(전부 on) 객체를 새로 만들어준다.
     currentSensorConfig = normalizeSensorConfig(null)
+    sensorConfigPanel.setConfig(currentSensorConfig)
+    engine.setSensorConfig(currentSensorConfig)
+    if (sensorWarningBanner) {
+      sensorWarningBanner.textContent = ''
+      sensorWarningBanner.classList.add('hidden')
+    }
 
     persistUiSettings()
   }
@@ -904,8 +929,6 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       sizeId: sizeSelect.value,
       customMazeId: customMazeSelect?.value || null,
       ...currentCarFloorMotorSettings(),
-      // 4-11: F3/F4 UI가 아직 없어 currentSensorConfig는 항상 "마지막으로 복원되었거나 기본인
-      // 값"을 그대로 되돌려준다 - 이 함수가 직접 계산하지 않는다(위 변수 선언부 참고).
       sensorConfig: currentSensorConfig,
       stageTab: stageTabs.getActive(),
     }
@@ -920,7 +943,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    * 읽으면 나중에 하나만 고치고 잊는 사고가 난다 - 이전엔 슬라이더가 없어 여기서 엔진 값을
    * 직접 읽었었다).
    * bodyWidthPx/bodyLengthPx: 여전히 진짜 파생값(px)이라 엔진에서 실측값을 그대로 읽는다.
-   * sensorConfig: F3/F4가 없어 조작할 방법 자체가 없으므로 항상 null이다.
+   * sensorConfig: 기본 배치라면 저장 공간을 아끼기 위해 null, 하나라도 끄면 실제 설정 스냅샷.
    */
   function currentTuning() {
     return {
@@ -928,7 +951,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       bodyWidthPx: engine.car.width,
       bodyLengthPx: engine.car.length,
       cellSize: engine.maze.cellSize,
-      sensorConfig: null,
+      sensorConfig: isDefaultSensorConfig(currentSensorConfig) ? null : currentSensorConfig,
     }
   }
 
@@ -972,10 +995,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     syncMazeModeFields()
     applyCurrentMazeMode()
 
-    // ---- 센서 설정(4-11) ----
-    // F3/F4 UI가 없어 화면에 반영할 곳은 없지만, "정규화 + 왕복 저장"은 지금부터 지킨다 -
-    // normalizeSensorConfig가 없거나 손상된 값을 안전하게 기본값(전부 on)으로 채운다.
+    // ---- 센서 설정(4-11/4-12) ----
     currentSensorConfig = normalizeSensorConfig(saved.sensorConfig)
+    sensorConfigPanel.setConfig(currentSensorConfig)
+    engine.setSensorConfig(currentSensorConfig)
 
     // ---- 차체 비율 / 바닥 재질 / 모터 튜닝 ----
     if (typeof saved.carRatioId === 'string') {
@@ -1203,6 +1226,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     engine.setFloorMaterial(getFloorMaterialById(floorMaterialSelect.value))
     updateMotorTuning() // 모터 슬라이더 표시 문구 + engine.setMotorTuning + 바닥재질 정보문구까지 갱신
 
+    currentSensorConfig = normalizeSensorConfig(tuning.sensorConfig)
+    sensorConfigPanel.setConfig(currentSensorConfig)
+    engine.setSensorConfig(currentSensorConfig)
+
     // 재실행도 "설정을 바꾼 것"이므로 새로고침 후에도 같은 상태가 남는다(다른 설정 변경과 동일하게).
     persistUiSettings()
   }
@@ -1287,7 +1314,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   function updateTelemetry(sensors) {
     for (const { key } of SENSOR_HUD_KEYS) {
       const metric = sensorMetrics[key]
-      const distance = sensors[key]?.distance
+      const distance = sensors[key] === null ? null : sensors[key]?.distance
       // rightForward(55° 대각)는 front/left/right/rear와 다른 문턱을 쓴다 - telemetryUi.js의
       // getSensorState 판단(1) 주석 참고.
       const state = getSensorState(distance, engine.maze.cellSize, key)
@@ -1300,7 +1327,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   function refreshTelemetry() {
-    updateTelemetry(computeSensors(engine.maze, engine.car))
+    updateTelemetry(computeSensors(engine.maze, engine.car, { sensorConfig: engine.sensorConfig }))
   }
 
   // Run Metrics: 스냅샷을 한 번 읽어 표시만 갱신한다. 여기서 지표를 다시 계산하지 않고,

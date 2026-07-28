@@ -16,9 +16,20 @@ function defaultWorkerFactory() {
  * 타임아웃/에러 시나리오를 검증할 수 있다.
  */
 export class DriveRunner {
-  constructor({ workerFactory = defaultWorkerFactory, runTimeoutMs = DEFAULT_RUN_TIMEOUT_MS } = {}) {
+  /**
+   * @param {{workerFactory?: Function, runTimeoutMs?: number,
+   *   onSensorWarning?: (sensorNames: string[]) => void}} options
+   *   onSensorWarning(F4, 4-12): workerProtocol.js가 이번 run() 호출에서 감지한 "null(꺼진)
+   *   센서 접근" 목록을 그대로 넘겨준다. 이 클래스는 그 목록을 전달만 할 뿐 아무 판단도 하지
+   *   않는다 - "같은 센서는 주행 1회당 1번만 경고한다"는 정책은 이 콜백을 붙이는 쪽
+   *   (SimulationEngine)이 담당한다(매 run()마다 이 클래스 자신은 상태를 들고 있지 않으므로
+   *   여기서 dedup하면 "주행"의 경계를 이 클래스가 알아야 하는데, 그건 이 클래스의 책임이
+   *   아니다 - Worker 통신만 담당한다).
+   */
+  constructor({ workerFactory = defaultWorkerFactory, runTimeoutMs = DEFAULT_RUN_TIMEOUT_MS, onSensorWarning = null } = {}) {
     this.workerFactory = workerFactory
     this.runTimeoutMs = runTimeoutMs
+    this.onSensorWarning = onSensorWarning
     this.worker = null
     this.ready = false
     this.requestId = 0
@@ -71,6 +82,9 @@ export class DriveRunner {
       if (!entry) return // 이미 타임아웃 처리된 요청 - 무시
       clearTimeout(entry.timeoutHandle)
       this.pending.delete(payload.requestId)
+      // F4(4-12): 에러로 끝난 호출에서도(코드가 던지기 전까지는 null 센서에 접근했을 수 있으므로)
+      // 경고는 그대로 전달한다 - run()의 resolve/reject 여부와 별개 관심사다.
+      if (payload.sensorWarnings?.length) this.onSensorWarning?.(payload.sensorWarnings)
       if (type === 'run-result') entry.resolve(payload.result)
       else entry.reject(new Error(payload.message))
     }

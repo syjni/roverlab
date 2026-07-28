@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { Car } from '../src/car/Car.js'
 import { checkCarCollision } from '../src/car/collision.js'
 import { computeSensors } from '../src/car/sensors.js'
+import { Maze } from '../src/maze/Maze.js'
 import { createPresetMaze } from '../src/maze/presetMazes.js'
 import { generateDfsMaze } from '../src/maze/generateMaze.js'
 import { getStartFacingAngle } from '../src/maze/startFacing.js'
@@ -222,4 +223,41 @@ test('골든(센서): practice 시작 위치·각도에서 5개 센서 거리값
   assert.equal(sensors.right.distance, 30, 'right')
   assert.equal(sensors.rightForward.distance, 36.62323766284368, 'rightForward')
   assert.equal(sensors.rear.distance, 30, 'rear')
+})
+
+/*
+ * 4-13 착수 전 선행조건(4-5에서 이월): 위 케이스는 시작점(코너에 가까운 셀) + 각도 0 +
+ * 오프셋 0뿐이다. F3이 sensors.js 내부에 "오프셋을 월드 좌표로 변환하는" 회전 공식
+ * (ox = car.x + offsetX*length*cos(angle) - offsetY*width*sin(angle), ...)을 새로 넣는데,
+ * 각도가 0이면 cos(0)=1/sin(0)=0이라 그 공식에 부호를 잘못 넣어도(예: -offsetY 대신 +offsetY)
+ * 결과가 똑같이 나온다 - 즉 위 테스트만으로는 회전 공식의 부호 오류를 절대 잡아낼 수 없다.
+ *
+ * 그래서 미로 한가운데 셀 + 0이 아닌 각도(90°) 조합을 하나 더 골든으로 고정해둔다. 이 시점엔
+ * 아직 오프셋 자체가 없으므로(offsetX/offsetY는 여전히 기본값 0) 이 케이스도 회전 공식의
+ * 부호를 직접 검증하지는 못한다 - 그건 sensor-config.test.mjs가 "offsetX=0.5 -> 그 방향 거리가
+ * length/2만큼 줄어든다"는 부호에 민감한 단위 테스트로 별도로 확인한다(F3 커밋 참고). 이
+ * 골든 케이스가 지키는 것은 그와 다른 층위 - "각도 덧셈 + 레이캐스팅" 자체가 코너의 대칭적인
+ * 30/30/30 특수 케이스에서만 우연히 맞고 일반적인 위치·각도에서는 깨지는 회귀를 잡는 것이다.
+ *
+ * 미로: 3행 4열, cellSize 50. 차량은 (row1, col2) 중앙 (125, 75), 각도 90°(남쪽 기준).
+ * 90°에서 relativeAngle이 더해지면 front=남(+y)/left=동(-90°+90°=0°,+x)/right=서(90°+90°=180°,-x)/
+ * rear=북(180°+90°=270°,-y)로 축이 정확히 90도 돌아간다 - 코너의 "완전 대칭"과 달리 4방향
+ * 거리가 전부 다르게 뚫려 있어(75/25/125/25) 각도 덧셈이 조금만 틀려도 값이 어긋난다.
+ * (실측: 위 4개 값은 손으로 뚫은 벽 배치에서 기하로 검산했고, rightForward는 computeSensors로
+ * 직접 측정한 값이다.)
+ */
+test('골든(센서): mid-maze 위치 + 90° 비영 각도에서 5개 센서 거리값이 고정값과 동일하다 (F3 착수 전 선행조건, 4-5 이월)', () => {
+  const maze = new Maze({ rows: 3, cols: 4, cellSize: 50 })
+  maze.removeWallBetween(1, 2, 'S')
+  maze.removeWallBetween(1, 2, 'W')
+  maze.removeWallBetween(1, 1, 'W')
+
+  const car = new Car({ x: (2 + 0.5) * 50, y: (1 + 0.5) * 50, angle: Math.PI / 2 })
+  const sensors = computeSensors(maze, car)
+
+  assert.equal(sensors.front.distance, 75, 'front(남쪽, 1칸 개방 후 외곽 경계)')
+  assert.equal(sensors.left.distance, 25, 'left(동쪽, 즉시 막힘)')
+  assert.equal(sensors.right.distance, 125, 'right(서쪽, 2칸 개방 후 외곽 경계)')
+  assert.equal(sensors.rightForward.distance, 43.58616989052743, 'rightForward')
+  assert.equal(sensors.rear.distance, 25, 'rear(북쪽, 즉시 막힘)')
 })

@@ -1,6 +1,7 @@
 import { Car } from '../car/Car.js'
 import { checkCarCollision } from '../car/collision.js'
 import { computeSensors } from '../car/sensors.js'
+import { normalizeSensorConfig } from '../car/sensorConfig.js'
 import { getStartFacingAngle } from '../maze/startFacing.js'
 import { toManualInput, MANUAL_TURN_SPEED } from '../car/manualControl.js'
 import { validateDriveResult } from '../car/driveContract.js'
@@ -55,6 +56,7 @@ export class SimulationEngine {
     maze,
     carRatio = getCarRatioById(DEFAULT_CAR_RATIO_ID).ratio,
     widthScale = getCarRatioById(DEFAULT_CAR_RATIO_ID).widthScale ?? CORRIDOR_WIDTH_RATIO,
+    sensorConfig,
     driveRunner = new DriveRunner(),
   } = {}) {
     if (!maze) throw new Error('SimulationEngine에는 초기 maze가 필요합니다.')
@@ -77,7 +79,17 @@ export class SimulationEngine {
     this.runMode = RUN_MODE.EASY // 개선 요구사항 1: 기본값은 이지 모드
     this.trail = []
 
+    // F3/F4(4-13/4-12): 센서 배치·on/off 상태. normalizeSensorConfig(undefined)가 기본값
+    // (오프셋 0, 전부 활성 - 지금까지의 SENSOR_DEFS와 동일)을 채워주므로 옵션을 생략해도
+    // 기존 동작과 완전히 같다.
+    this.sensorConfig = normalizeSensorConfig(sensorConfig)
+
     this.driveRunner = driveRunner
+    // F4(4-12): DriveRunner가 감지한 "null 센서 접근"을 여기서 받는다. dedup 정책(같은
+    // 센서는 "이번 주행"에 한 번만 경고)은 이 엔진이 담당한다 - DriveRunner/workerProtocol은
+    // 매 run() 호출(매 프레임)마다 상태가 없는 순수 전달자라 "주행의 경계"를 모른다.
+    this.driveRunner.onSensorWarning = (names) => this._handleSensorWarning(names)
+    this._hasWarnedDisabledSensor = false
     this.autopilotEnabled = false
     this.awaitingDriveResult = false
     this.autoInput = NO_INPUT
@@ -89,12 +101,51 @@ export class SimulationEngine {
     // UI(SimulatorPage)가 설정하는 콜백: 자동주행 상태 메시지나 주행 결과 메시지가 바뀔 때 불린다.
     // (message: string) => void
     this.onStatusMessage = null
+    // F4(4-12): 꺼진 센서를 참조했을 때의 경고 전용 콜백(message: string) => void. onStatusMessage와
+    // 분리한 이유는 아래 _handleSensorWarning 주석 참고.
+    this.onSensorWarning = null
 
     this._resetCarToMazeStart()
   }
 
   _emitStatus(message) {
     if (message && this.onStatusMessage) this.onStatusMessage(message)
+  }
+
+  /**
+   * F3/F4(4-13/4-12): 센서 배치·on/off를 통째로 바꾼다. normalizeSensorConfig를 거치므로
+   * 잘못된/부분적인 입력이 들어와도 항상 완전한 5센서 객체가 된다(front는 항상 enabled로
+   * 강제된다 - PRD 6-3).
+   */
+  setSensorConfig(config) {
+    this.sensorConfig = normalizeSensorConfig(config)
+  }
+
+  /**
+   * F4(4-12): DriveRunner(워커)가 이번 run() 호출에서 감지한 "null 센서 접근" 이름 목록을
+   * 받아, 같은 센서에 대해 "이번 주행"당 한 번만 사용자에게 경고한다.
+   *
+   * 왜 onStatusMessage를 재사용하지 않고 별도 콜백을 두는가: onStatusMessage는 "자동 주행
+   * 중"/"drive(sensor) 오류: ..." 같은 상태 문구를 계속 덮어쓰는 단일 라인이다. 이 경고는
+   * drive() 콜백(.then)이 끝나자마자 onStatusMessage가 "자동 주행 중"으로 곧바로 되돌리므로,
+   * 같은 채널을 쓰면 사실상 보이기도 전에 지워진다. 그래서 UI가 독립적으로 누적 표시할 수
+   * 있게 별도 콜백으로 분리했다(SimulatorPage.js가 배너에 쌓아 보여준다).
+   *
+   * "이번 주행"의 경계는 setAutopilotEnabled(true)로 잡는다(아래 참고) - drive()가 실제로
+   * 반복 호출되기 시작하는 시점과 정확히 일치하고, RunManager의 시작/기록 여부와 무관하게
+   * (수동 관찰 목적으로 자동주행만 켜둔 경우에도) 경고가 정상 동작해야 하기 때문이다.
+   */
+  _handleSensorWarning(names) {
+    if (this._hasWarnedDisabledSensor || names.length === 0) return
+    this._hasWarnedDisabledSensor = true
+    const labels = names.map((name) => `'${name}'`).join(', ')
+    const message = `⚠ ${labels} 센서는 꺼져 있습니다 (값: null). 센서 배치 설정에서 켤 수 있습니다.`
+    console.warn(message)
+    this._emitSensorWarning(message)
+  }
+
+  _emitSensorWarning(message) {
+    if (message && this.onSensorWarning) this.onSensorWarning(message)
   }
 
   _resetCarToMazeStart() {
@@ -203,6 +254,11 @@ export class SimulationEngine {
     this.autopilotEnabled = enabled
     this.autoInput = NO_INPUT
     this.driveDtAccumulator = 0
+    // F4(4-12): 자동주행을 새로 켤 때마다 "이번 주행"이 새로 시작된다고 본다 - drive()가
+    // 실제로 반복 호출되기 시작하는 시점이 바로 여기라서, 꺼진 센서 경고의 1회 제한도
+    // 여기서 리셋해야 "이전에 껐던 자동주행에서 이미 경고했다"는 이유로 이번엔 조용히
+    // 넘어가는 일이 없다.
+    if (enabled) this._hasWarnedDisabledSensor = false
     this._emitStatus(enabled ? '자동 주행 중' : '수동 조작 모드')
   }
 
@@ -230,13 +286,16 @@ export class SimulationEngine {
     const driveDt = this.driveDtAccumulator > 0 ? this.driveDtAccumulator : 1 / 60
     this.driveDtAccumulator = 0
 
+    // F4(4-12): 꺼진 센서는 sensors[name] 자체가 null이다(computeSensors 참고) - .distance로
+    // 바로 파고들면 그 순간 TypeError가 난다. front는 항상 켜져 있으므로(sensorConfig.js의
+    // front 강제 규칙) 그대로 두고, 나머지 4개만 null 여부를 먼저 확인한다.
     this.driveRunner
       .run({
         front: sensors.front.distance,
-        left: sensors.left.distance,
-        right: sensors.right.distance,
-        rightForward: sensors.rightForward.distance,
-        rear: sensors.rear.distance,
+        left: sensors.left === null ? null : sensors.left.distance,
+        right: sensors.right === null ? null : sensors.right.distance,
+        rightForward: sensors.rightForward === null ? null : sensors.rightForward.distance,
+        rear: sensors.rear === null ? null : sensors.rear.distance,
         dt: driveDt,
         cellSize: this.maze.cellSize,
         turnSpeed: this.car.turnSpeed,
@@ -273,7 +332,7 @@ export class SimulationEngine {
    */
   tick(now, dt, manualKeyboardState) {
     const { maze, car } = this
-    const sensors = computeSensors(maze, car)
+    const sensors = computeSensors(maze, car, { sensorConfig: this.sensorConfig })
 
     if (this.autopilotEnabled) {
       this.driveDtAccumulator += dt // 다음 drive() 호출의 sensor.dt로 넘길 실제 경과 시간을 누적

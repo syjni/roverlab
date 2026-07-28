@@ -9,6 +9,7 @@ import { formatElapsed, formatRunMode, formatStatus } from './runMetricsUi.js'
 import { DEFAULT_TUNING } from '../game/RunHistory.js'
 import { getCarRatioById } from '../car/carRatioOptions.js'
 import { getFloorMaterialById } from '../car/floorMaterials.js'
+import { countEnabledSensors } from '../car/sensorConfig.js'
 
 /** 알고리즘 구분색으로 쓸 CSS 변수 목록 (style.css의 --algo-* 와 1:1). */
 export const ALGO_COLOR_VARS = [
@@ -135,8 +136,9 @@ export function formatTuningBadge(tuning) {
   if (Number.isFinite(tuning.dragScale) && tuning.dragScale !== DEFAULT_TUNING.dragScale) {
     parts.push(`저항${Math.round(tuning.dragScale * 100)}%`)
   }
-  // sensorConfig는 F3/F4 이전엔 항상 null이라 여기서는 실질적으로 절대 붙지 않는다 -
-  // F3/F4가 들어오면 "센서 N개" 같은 요약을 여기에 추가하면 된다.
+  if (tuning.sensorConfig && typeof tuning.sensorConfig === 'object') {
+    parts.push(`센서 ${countEnabledSensors(tuning.sensorConfig)}/5`)
+  }
 
   if (parts.length === 0) {
     return { text: '기본', variant: 'default', title: '모든 설정이 기본값입니다.' }

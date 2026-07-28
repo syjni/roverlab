@@ -3,6 +3,7 @@ export const SENSOR_STATE = {
   NEAR: 'near',
   BLOCKED: 'blocked',
   UNKNOWN: 'unknown',
+  DISABLED: 'disabled', // F4(4-12): 센서가 꺼져 있어 값 자체가 null인 상태(UNKNOWN과는 다른 사유)
 }
 
 export const SENSOR_STATE_LABEL = {
@@ -10,6 +11,7 @@ export const SENSOR_STATE_LABEL = {
   [SENSOR_STATE.NEAR]: 'NEAR',
   [SENSOR_STATE.BLOCKED]: 'BLOCKED',
   [SENSOR_STATE.UNKNOWN]: 'UNKNOWN',
+  [SENSOR_STATE.DISABLED]: '꺼짐',
 }
 
 /** front/left/right/rear(0°/±90°/180°, 축 정렬) 기준 기본 문턱. exampleAlgorithms.js의
@@ -50,6 +52,12 @@ const CLEAR_RATIO_BY_SENSOR = {
  *   CLEAR_RATIO_BY_SENSOR에 있는 이름(현재 'rightForward')만 다른 문턱을 쓴다.
  */
 export function getSensorState(distance, cellSize, sensorName) {
+  // F4(4-12): null은 "꺼진 센서"라는 명시적 신호다(sensors.js computeSensors 참고) - 다른
+  // 비정상 값(NaN/undefined 등, UNKNOWN)과 구분해서 표시해야 사용자가 "센서가 없다"와
+  // "값을 읽을 수 없다"를 헷갈리지 않는다. Number.isFinite(null)도 false라 아래 UNKNOWN
+  // 분기보다 먼저 검사해야 한다.
+  if (distance === null) return SENSOR_STATE.DISABLED
+
   if (!Number.isFinite(distance) || !Number.isFinite(cellSize) || cellSize <= 0) {
     return SENSOR_STATE.UNKNOWN
   }

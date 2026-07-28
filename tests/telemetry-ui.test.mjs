@@ -19,6 +19,14 @@ test('getSensorState: 유효하지 않은 측정값은 UNKNOWN이다', () => {
   assert.equal(getSensorState(30, 0), SENSOR_STATE.UNKNOWN)
 })
 
+// F4(4-12): 꺼진 센서(computeSensors가 null을 돌려준 경우)는 UNKNOWN이 아니라 별도 상태다 -
+// "값을 못 읽음"과 "센서가 아예 없음"은 사용자에게 다른 의미이므로 HUD 표시도 갈라야 한다.
+test('getSensorState(4-12): null(꺼진 센서)은 DISABLED다 - UNKNOWN과 다르다', () => {
+  assert.equal(getSensorState(null, 60), SENSOR_STATE.DISABLED)
+  assert.equal(getSensorState(null, 60, 'rear'), SENSOR_STATE.DISABLED)
+  assert.notEqual(SENSOR_STATE.DISABLED, SENSOR_STATE.UNKNOWN)
+})
+
 test('getSensorState: sensorName을 생략하면 front/left/right/rear와 같은 축 정렬 기본 문턱(0.6/1.3)을 쓴다', () => {
   assert.equal(getSensorState(36, 60, 'front'), SENSOR_STATE.BLOCKED)
   assert.equal(getSensorState(36, 60, 'left'), SENSOR_STATE.BLOCKED)
