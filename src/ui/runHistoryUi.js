@@ -6,6 +6,9 @@
  */
 
 import { formatElapsed, formatRunMode, formatStatus } from './runMetricsUi.js'
+import { DEFAULT_TUNING } from '../game/RunHistory.js'
+import { getCarRatioById } from '../car/carRatioOptions.js'
+import { getFloorMaterialById } from '../car/floorMaterials.js'
 
 /** 알고리즘 구분색으로 쓸 CSS 변수 목록 (style.css의 --algo-* 와 1:1). */
 export const ALGO_COLOR_VARS = [
@@ -60,6 +63,73 @@ export function formatOutcome(status) {
   return '—'
 }
 
+// ── F5: 설정(tuning) 배지 ──────────────────────────────────────────────────
+//
+// 두 가지를 구분해야 한다(둘 다 PRD 7-5):
+//   1) formatTuningBadge(tuning) - 이 기록 "하나"가 전역 기본값(DEFAULT_TUNING)에서
+//      얼마나 달라졌는지. 다른 행과 무관하게 항상 같은 결과를 낸다("기본" / "미끄러움 ·
+//      모터150%" / "설정 정보 없음").
+//   2) isDifferentTuning(a, b) - 두 기록의 설정이 서로 같은지. toCompareView가 "기준(가장
+//      최근) 행"과 비교해 경고 배너·★ 조건에 쓴다.
+//
+// bodyWidthPx/bodyLengthPx/cellSize는 배지 비교에서 뺀다 - 미로(cellSize)만 바뀌어도
+// 값이 달라지는 파생/표시용 정보라, 여기 넣으면 "미로만 바꿨는데 설정이 바뀐 것"으로
+// 오판한다. carWidthScale도 지금은(F1 이전) carRatioId가 정하는 고정값이라 carRatioId 차이와
+// 중복 표시되므로 뺐다 - F1이 실제 슬라이더를 들이면 이 목록에 추가해야 한다.
+const TUNING_DIFF_FIELDS = ['carRatioId', 'floorMaterialId', 'motorPowerScale', 'turnPowerScale', 'dragScale', 'sensorConfig']
+
+/** 두 tuning 값이 사실상 같은 필드값을 갖는지(참조 동일성이 아니라 값 비교). */
+function tuningFieldEquals(a, b) {
+  if (a === b) return true
+  if (a && typeof a === 'object' && b && typeof b === 'object') return JSON.stringify(a) === JSON.stringify(b)
+  return false
+}
+
+/**
+ * 두 tuning이 다른지 판단한다. 비교 대상 필드는 TUNING_DIFF_FIELDS만 본다.
+ *
+ * 하나라도 null(= 설정 정보 없음, v1 승격 기록)이면 **다르다고 본다** - "모르는 것"과
+ * "같다고 확인된 것"은 다르다. sensor.js의 null(꺼진 센서) 처리와 같은 fail-safe 원칙:
+ * 확인할 수 없으면 "같다"고 낙관하지 않는다.
+ */
+export function isDifferentTuning(a, b) {
+  if (a === null || b === null || a === undefined || b === undefined) return true
+  return TUNING_DIFF_FIELDS.some((field) => !tuningFieldEquals(a[field], b[field]))
+}
+
+const FLOOR_SHORT_LABEL = { concrete: '콘크리트', slippery: '미끄러움' }
+
+/** tuning 하나 → 비교표 "설정" 컬럼 배지 뷰모델 { text, variant, title }. */
+export function formatTuningBadge(tuning) {
+  if (tuning === null || tuning === undefined) {
+    return { text: '설정 정보 없음', variant: 'unknown', title: '이전 버전에서 저장된 기록이라 설정 정보가 없습니다.' }
+  }
+
+  const parts = []
+  if (tuning.carRatioId && tuning.carRatioId !== DEFAULT_TUNING.carRatioId) {
+    parts.push(`차체 ${getCarRatioById(tuning.carRatioId).label}`)
+  }
+  if (tuning.floorMaterialId && tuning.floorMaterialId !== DEFAULT_TUNING.floorMaterialId) {
+    parts.push(FLOOR_SHORT_LABEL[tuning.floorMaterialId] ?? getFloorMaterialById(tuning.floorMaterialId).label)
+  }
+  if (Number.isFinite(tuning.motorPowerScale) && tuning.motorPowerScale !== DEFAULT_TUNING.motorPowerScale) {
+    parts.push(`모터${Math.round(tuning.motorPowerScale * 100)}%`)
+  }
+  if (Number.isFinite(tuning.turnPowerScale) && tuning.turnPowerScale !== DEFAULT_TUNING.turnPowerScale) {
+    parts.push(`회전${Math.round(tuning.turnPowerScale * 100)}%`)
+  }
+  if (Number.isFinite(tuning.dragScale) && tuning.dragScale !== DEFAULT_TUNING.dragScale) {
+    parts.push(`저항${Math.round(tuning.dragScale * 100)}%`)
+  }
+  // sensorConfig는 F3/F4 이전엔 항상 null이라 여기서는 실질적으로 절대 붙지 않는다 -
+  // F3/F4가 들어오면 "센서 N개" 같은 요약을 여기에 추가하면 된다.
+
+  if (parts.length === 0) {
+    return { text: '기본', variant: 'default', title: '모든 설정이 기본값입니다.' }
+  }
+  return { text: parts.join(' · '), variant: 'modified', title: parts.join(' · ') }
+}
+
 /** RunResult 하나 → 비교표/기록 목록이 공통으로 쓰는 행 뷰모델. */
 export function toRunResultRow(result, knownAlgorithmIds = []) {
   const metrics = result?.metrics ?? {}
@@ -67,6 +137,8 @@ export function toRunResultRow(result, knownAlgorithmIds = []) {
   const distanceCells = Number.isFinite(metrics.distanceCells) ? metrics.distanceCells : 0
   const collisions = Number.isFinite(metrics.collisionCount) ? metrics.collisionCount : 0
   const turns = Number.isFinite(metrics.turnCount) ? metrics.turnCount : 0
+  const tuning = result?.tuning ?? null
+  const tuningBadge = formatTuningBadge(tuning)
 
   return {
     id: result?.id ?? '',
@@ -90,6 +162,11 @@ export function toRunResultRow(result, knownAlgorithmIds = []) {
     distanceText: `${distanceCells.toFixed(1)}칸`,
     collisionsText: `${collisions}회`,
     turnsText: `${turns}회`,
+    // F5: 설정(tuning) - 원본 객체(비교용)와 배지 표시 문구를 함께 담는다.
+    tuning,
+    tuningText: tuningBadge.text,
+    tuningTitle: tuningBadge.title,
+    tuningVariant: tuningBadge.variant,
   }
 }
 
@@ -105,6 +182,10 @@ export function toRunResultRow(result, knownAlgorithmIds = []) {
  * - **별표는 기준 미로 행들끼리만 비교한다.** 예전에는 완주한 모든 행에서 최소값을 찾았기
  *   때문에, 더 쉬운 다른 미로에서 나온 기록이 최소값을 가져가면 그 행에 ★가 붙고 기준 미로의
  *   진짜 1등에는 안 붙었다. "낮을수록 좋다"는 표시가 조건이 다른 실행끼리 붙으면 거짓말이 된다.
+ * - **(F5) 별표는 기준 tuning과 같은 행들끼리만 비교한다.** 미로와 같은 이유 - 나무 바닥
+ *   기록과 모터 150% 기록을 나란히 두고 최소값을 매기면 "설정이 다른 기록끼리 최고를 매기는"
+ *   원래 결함이 그대로 재현된다. tuning이 null(설정 정보 없음)인 행은 기준과 같은지 확인할
+ *   방법이 없으므로 항상 "다르다"로 본다(isDifferentTuning 참고).
  */
 export function toCompareView(results, knownAlgorithmIds = []) {
   const list = Array.isArray(results) ? results : []
@@ -112,10 +193,12 @@ export function toCompareView(results, knownAlgorithmIds = []) {
 
   const baselineMazeId = rows.length > 0 ? rows[0].mazeId : null
   const baselineMazeText = rows.length > 0 ? rows[0].mazeText : '—'
+  const baselineTuning = rows.length > 0 ? rows[0].tuning : null
 
   const isBaseline = (row) => row.mazeId === baselineMazeId
-  // 별표 후보: 기준 미로에서 완주한 행들만.
-  const finished = rows.filter((row) => isBaseline(row) && row.status === 'finished')
+  const matchesBaselineTuning = (row) => !isDifferentTuning(row.tuning, baselineTuning)
+  // 별표 후보: 기준 미로 + 기준 tuning에서 완주한 행들만.
+  const finished = rows.filter((row) => isBaseline(row) && row.status === 'finished' && matchesBaselineTuning(row))
   const best = {}
   for (const key of LOWER_IS_BETTER_KEYS) {
     best[key] = finished.length > 0 ? Math.min(...finished.map((row) => row[key])) : null
@@ -128,11 +211,14 @@ export function toCompareView(results, knownAlgorithmIds = []) {
     isEmpty: rows.length === 0,
     baselineMazeText,
     hasMixedMazes: rows.some((row) => !isBaseline(row)),
+    // F5: 미로는 같아도 설정이 섞여 있으면 비교 결과 해석에 주의가 필요하다(PRD 7-5 (2)).
+    hasMixedTuning: rows.some((row) => isDifferentTuning(row.tuning, baselineTuning)),
     rows: rows.map((row) => {
-      const scored = comparable && isBaseline(row) && row.status === 'finished'
+      const scored = comparable && isBaseline(row) && row.status === 'finished' && matchesBaselineTuning(row)
       return {
         ...row,
         isDifferentMaze: !isBaseline(row),
+        isDifferentTuning: isDifferentTuning(row.tuning, baselineTuning),
         bestElapsed: scored && row.elapsedMs === best.elapsedMs,
         bestDistance: scored && row.distanceCells === best.distanceCells,
         bestCollisions: scored && row.collisions === best.collisions,

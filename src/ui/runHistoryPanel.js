@@ -27,6 +27,14 @@ function compareNumberCell(text, isBest) {
   return node
 }
 
+/** F5: "설정" 컬럼 셀. formatTuningBadge(runHistoryUi.js)가 만든 뷰모델을 그대로 옮긴다. */
+function tuningCell(row) {
+  const node = el('span', 'tuning-badge', row.tuningText)
+  node.dataset.variant = row.tuningVariant
+  node.title = row.tuningTitle
+  return node
+}
+
 /**
  * @param {{
  *   historyStore: {list(): object[], save(r: object): object|null, remove(id: string): boolean, clear(): void},
@@ -43,6 +51,7 @@ export function createRunHistoryPanel({ historyStore, compareStore, knownAlgorit
   const compareEmpty = document.querySelector('#compare-empty')
   const compareCount = document.querySelector('#compare-count')
   const compareContext = document.querySelector('#compare-context')
+  const compareTuningWarning = document.querySelector('#compare-tuning-warning')
   const historyList = document.querySelector('#history-list')
   const historyEmpty = document.querySelector('#history-empty')
   const clearHistoryBtn = document.querySelector('#clear-history-btn')
@@ -165,6 +174,7 @@ export function createRunHistoryPanel({ historyStore, compareStore, knownAlgorit
         compareNumberCell(row.distanceText, row.bestDistance),
         compareNumberCell(row.collisionsText, row.bestCollisions),
         compareNumberCell(row.turnsText, row.bestTurns),
+        tuningCell(row),
         removeBtn,
       )
       compareRows.append(line)
@@ -175,6 +185,9 @@ export function createRunHistoryPanel({ historyStore, compareStore, knownAlgorit
     // 담긴 결과가 없으면 차트 대신 안내 문구만 보인다(빈 캔버스를 띄우지 않는다).
     compareChartWrap?.classList.toggle('hidden', compareViewMode !== 'chart' || view.isEmpty)
     compareTable?.classList.toggle('hidden', compareViewMode === 'chart')
+    // F5(PRD 7-5 (2)): 기준 행과 설정이 다른 행이 섞여 있으면 별도 배너로 경고한다 -
+    // hasMixedMazes와 별개 신호라(같은 미로에서도 설정만 다를 수 있다) 문맥 문구에 욱여넣지 않는다.
+    compareTuningWarning?.classList.toggle('hidden', view.isEmpty || !view.hasMixedTuning)
     if (compareContext) {
       compareContext.textContent = view.isEmpty
         ? '주행이 끝난 뒤 결과를 담으면 같은 표에서 나란히 비교할 수 있습니다'

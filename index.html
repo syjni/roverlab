@@ -468,6 +468,10 @@
             <canvas id="compare-chart" role="img" aria-label="알고리즘별 주행 시간·이동 거리·충돌·회전 비교 차트"></canvas>
           </div>
 
+          <p class="compare-tuning-warning hidden" id="compare-tuning-warning">
+            ⚠ 설정이 다른 기록이 섞여 있습니다. 비교 결과 해석에 주의하세요.
+          </p>
+
           <div class="compare-table" role="table" aria-labelledby="compare-title" id="compare-table">
             <div class="compare-row compare-head" role="row">
               <span role="columnheader">알고리즘</span>
@@ -476,6 +480,7 @@
               <span role="columnheader">이동 거리</span>
               <span role="columnheader">충돌</span>
               <span role="columnheader">회전</span>
+              <span role="columnheader">설정</span>
               <span role="columnheader"><span class="sr-only">제거</span></span>
             </div>
             <div id="compare-rows"></div>
