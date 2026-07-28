@@ -39,3 +39,42 @@ export const DEFAULT_CAR_RATIO_ID = '3:2'
 export function getCarRatioById(id) {
   return CAR_RATIO_OPTIONS.find((option) => option.id === id) ?? CAR_RATIO_OPTIONS.find((o) => o.id === DEFAULT_CAR_RATIO_ID)
 }
+
+/**
+ * F1(4-10): 차폭 슬라이더의 하드 상한. 이 위로는 아무 비율에서도 허용하지 않는다
+ * (실제 유효 상한은 비율에 따라 이보다 낮을 수 있다 - resolveMaxWidthScale 참고).
+ */
+export const MAX_BODY_WIDTH_RATIO = 0.7
+
+/**
+ * F1(4-10): 차폭 슬라이더의 하한. 차폭이 셀의 25% 미만이면 차량 반지름이 벽 두께 수준이 되어
+ * checkCarCollision의 캡슐 근사 오차가 커지고, 시각적으로도 차가 점처럼 보인다(PRD 3-4).
+ * validateCarSize는 이 값을 검사하지 않는다 - 슬라이더의 `min` 속성이 UI에서 이미 막고,
+ * 유효성 검사가 필요한 쪽은 "너무 길어지거나(too-long) 너무 넓어지는(too-wide)" 상한 쪽이다.
+ */
+export const MIN_BODY_WIDTH_RATIO = 0.25
+
+/**
+ * 차체 크기 조합이 안전한지 검증한다(PRD 3-4).
+ * @param {number} widthScale 셀 대비 차폭 비율
+ * @param {number} ratio 차체 비율(length/width)
+ * @returns {{ok: true, lengthRatio: number} | {ok: false, reason: 'too-long'|'too-wide', lengthRatio: number}}
+ */
+export function validateCarSize(widthScale, ratio) {
+  const lengthRatio = widthScale * ratio
+  if (lengthRatio > MAX_BODY_LENGTH_RATIO) return { ok: false, reason: 'too-long', lengthRatio }
+  if (widthScale > MAX_BODY_WIDTH_RATIO) return { ok: false, reason: 'too-wide', lengthRatio }
+  return { ok: true, lengthRatio }
+}
+
+/**
+ * 이 비율(ratio)에서 슬라이더가 허용할 수 있는 실제 상한. 하드 상한(0.7)과
+ * "차체 길이가 셀의 90%를 넘지 않는" 상한(0.9/ratio) 중 더 낮은 쪽이다(PRD 3-4).
+ * 예: ratio=2.0(2:1) -> min(0.7, 0.45) = 0.45. ratio=16/9 -> min(0.7, 0.506) ≈ 0.506.
+ * @param {number} ratio
+ * @returns {number}
+ */
+export function resolveMaxWidthScale(ratio) {
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= 0) return MAX_BODY_WIDTH_RATIO
+  return Math.min(MAX_BODY_WIDTH_RATIO, MAX_BODY_LENGTH_RATIO / ratio)
+}

@@ -8,9 +8,9 @@ import { Maze } from '../src/maze/Maze.js'
 import { createPresetMaze } from '../src/maze/presetMazes.js'
 import { toManualInput } from '../src/car/manualControl.js'
 import { FLOOR_MATERIALS, getFloorMaterialById } from '../src/car/floorMaterials.js'
-import { CAR_RATIO_OPTIONS, getCarRatioById } from '../src/car/carRatioOptions.js'
+import { CAR_RATIO_OPTIONS, getCarRatioById, MIN_BODY_WIDTH_RATIO, resolveMaxWidthScale } from '../src/car/carRatioOptions.js'
 import { generateDfsMaze, braidMaze, createSeededRandom } from '../src/maze/generateMaze.js'
-import { getRandomSizeById } from '../src/maze/mazeCatalog.js'
+import { getRandomSizeById, RANDOM_SIZE_OPTIONS, generateRandomMaze } from '../src/maze/mazeCatalog.js'
 import { getStartFacingAngle } from '../src/maze/startFacing.js'
 
 test('Car: 전진 입력 시 가속하다 maxSpeed에서 clamp 된다', () => {
@@ -301,5 +301,53 @@ test('F2: 4x4(tiny) 미로에서 2:1 차체는 여러 시드/시작셀에서 출
       false,
       `seed=${seed}: 정지 상태에서 충돌하면 안 됨 (width=${car.width.toFixed(1)}, length=${car.length.toFixed(1)}, cellSize=${maze.cellSize})`,
     )
+  }
+})
+
+// ---------------------------------------------------------------------------
+// F1(4-10) 수용 기준: {차체 비율 4종} × {유효 폭 구간(0.25~resolveMaxWidthScale, 0.05 step)} ×
+// {미로 5종(tiny/mini/small/medium/large - 4-9에서 추가된 tiny/mini 포함)}에서 정지 상태
+// 충돌이 없어야 한다(carRatioOptions.js 상단 주석이 참조하는 바로 그 테스트).
+// 미로 종류마다 3개 시드를 스윕한다 - 시드 1개만으로는 "우연히 넓게 뚫린 시작 셀"만 걸릴 수
+// 있고, 전부(수십~수백 시드)를 돌리기엔 4비율×스텝수×5크기 조합에서 비용이 너무 커진다.
+// ---------------------------------------------------------------------------
+
+/** MIN_BODY_WIDTH_RATIO부터 maxScale까지 0.05 간격으로(마지막 값은 maxScale 자체 포함). */
+function widthScaleSteps(maxScale) {
+  const steps = []
+  const EPS = 1e-9
+  for (let w = MIN_BODY_WIDTH_RATIO; w <= maxScale + EPS; w += 0.05) {
+    steps.push(Math.min(w, maxScale))
+  }
+  return steps
+}
+
+test('모든 차체 비율은 정지 상태에서 충돌하지 않는다', () => {
+  for (const sizeOption of RANDOM_SIZE_OPTIONS) {
+    for (let seed = 1; seed <= 3; seed++) {
+      const maze = generateRandomMaze({ ...sizeOption, seed }, { random: createSeededRandom(seed + 30_000) })
+      const angle = getStartFacingAngle(maze)
+      const startX = (maze.start.col + 0.5) * maze.cellSize
+      const startY = (maze.start.row + 0.5) * maze.cellSize
+
+      for (const ratioOption of CAR_RATIO_OPTIONS) {
+        const maxScale = resolveMaxWidthScale(ratioOption.ratio)
+        for (const widthScale of widthScaleSteps(maxScale)) {
+          const car = new Car({
+            x: startX,
+            y: startY,
+            angle,
+            width: maze.cellSize * widthScale,
+            carRatio: ratioOption.ratio,
+          })
+          assert.equal(
+            checkCarCollision(maze, car.x, car.y, car.angle, car.width, car.length),
+            false,
+            `size=${sizeOption.id} seed=${seed} ratio=${ratioOption.id} widthScale=${widthScale.toFixed(2)}: ` +
+              `정지 상태에서 충돌하면 안 됨 (width=${car.width.toFixed(1)}, length=${car.length.toFixed(1)}, cellSize=${maze.cellSize})`,
+          )
+        }
+      }
+    }
   }
 })

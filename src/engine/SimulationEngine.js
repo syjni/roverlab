@@ -135,6 +135,19 @@ export class SimulationEngine {
     // setWidth가 현재 carRatio로 length를 다시 계산하므로 비율을 먼저 반영한 뒤 폭을 준다.
     this.car.setWidth(this.maze.cellSize * this.corridorWidthRatio)
   }
+
+  /**
+   * F1(4-10): 차체 비율(carRatio)은 그대로 두고 셀 대비 차폭만 바꾼다 - 차폭 슬라이더가
+   * 비율 셀렉트와 독립적으로 값을 조작할 때 쓴다(setCarRatio는 둘을 함께 바꾸는 경로,
+   * 이쪽은 폭 하나만). 주행 중에도 즉시 반영된다(기존 setCarRatio와 동일한 동작 - PRD 3-6).
+   * @param {number} scale 셀 대비 차폭 비율(0보다 큰 유한수가 아니면 무시한다)
+   */
+  setCorridorWidthRatio(scale) {
+    if (typeof scale !== 'number' || !Number.isFinite(scale) || scale <= 0) return
+    this.corridorWidthRatio = scale
+    this.car.setWidth(this.maze.cellSize * this.corridorWidthRatio)
+  }
+
   setFloorMaterial(material) {
     this.car.setFloorMaterial(material)
   }

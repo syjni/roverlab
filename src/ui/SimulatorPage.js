@@ -1,7 +1,15 @@
 import { renderMaze, renderCar, renderSensors, renderTrail } from '../render/renderer.js'
 import { computeSensors } from '../car/sensors.js'
 import { PRESETS, RANDOM_SIZE_OPTIONS, getPresetById, getRandomSizeById, generateRandomMaze } from '../maze/mazeCatalog.js'
-import { CAR_RATIO_OPTIONS, DEFAULT_CAR_RATIO_ID, getCarRatioById } from '../car/carRatioOptions.js'
+import {
+  CAR_RATIO_OPTIONS,
+  DEFAULT_CAR_RATIO_ID,
+  getCarRatioById,
+  MIN_BODY_WIDTH_RATIO,
+  MAX_BODY_LENGTH_RATIO,
+  resolveMaxWidthScale,
+  validateCarSize,
+} from '../car/carRatioOptions.js'
 import { FLOOR_MATERIALS, DEFAULT_FLOOR_MATERIAL_ID, getFloorMaterialById } from '../car/floorMaterials.js'
 import { createKeyboardInput } from '../input/keyboard.js'
 import { EXAMPLE_ALGORITHMS, getExampleById } from '../examples/exampleAlgorithms.js'
@@ -253,6 +261,9 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
   // --- 차량 설정 패널 (8일차 개선 #3, #5, #6) ---
   const carRatioSelect = document.querySelector('#car-ratio-select')
+  const carWidthSlider = document.querySelector('#car-width-slider')
+  const carWidthValue = document.querySelector('#car-width-value')
+  const carSizeInfo = document.querySelector('#car-size-info')
   const floorMaterialSelect = document.querySelector('#floor-material-select')
   const motorPowerSlider = document.querySelector('#motor-power-slider')
   const turnPowerSlider = document.querySelector('#turn-power-slider')
@@ -282,8 +293,83 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   carRatioSelect.addEventListener('change', () => {
     const option = getCarRatioById(carRatioSelect.value)
     engine.setCarRatio(option.ratio, option.widthScale)
+    // F1(4-10): "비율 셀렉트 = 시작점" - 비율을 바꾸면 슬라이더의 유효 상한이 바뀌고(2:1이면
+    // 0.45로 줄어드는 식), 슬라이더 값도 그 비율의 기본 차폭으로 따라온다. 반대 방향(슬라이더를
+    // 직접 움직여도 셀렉트는 그대로 둔다)은 onCarWidthSliderInput에서 지킨다.
+    if (carWidthSlider) {
+      carWidthSlider.max = String(resolveMaxWidthScale(option.ratio))
+      carWidthSlider.value = String(option.widthScale)
+      updateCarSizeDisplays(option.widthScale)
+    }
     persistUiSettings()
   })
+
+  /**
+   * F1(4-10): #car-size-info에 보여줄 회전 여유 문구. MAX_BODY_LENGTH_RATIO(0.9)에
+   * 가까워질수록 캡슐이 셀 벽에 닿을 여지가 커진다. 기본값(3:2, widthScale 0.5)의
+   * lengthRatio는 0.75인데, PRD 3-3 예시가 이 값에서 "회전 여유 있음"으로 읽혀야 하므로
+   * 상한 5%p 이내(>= 0.85)부터만 "빠듯함"으로 표시한다.
+   */
+  function describeWidthClearance(lengthRatio) {
+    if (lengthRatio >= MAX_BODY_LENGTH_RATIO) return '회전 여유 없음'
+    if (lengthRatio >= MAX_BODY_LENGTH_RATIO - 0.05) return '회전 여유 빠듯함'
+    return '회전 여유 있음'
+  }
+
+  /**
+   * F1(4-10): #car-width-value(퍼센트)와 #car-size-info(px 실측 + 셀 대비 길이 + 여유)를 갱신한다.
+   * clamped가 true면(비율 변경으로 상한을 넘겨 눌린 경우) info 자리에 "왜 눌렸는지"를 대신 보여준다
+   * (PRD 3-7 수용 기준: "비율 2:1로 바꾸면 슬라이더 max가 0.45로 줄고 현재 값이 clamp").
+   */
+  function updateCarSizeDisplays(widthScale, { clamped = false } = {}) {
+    if (carWidthValue) carWidthValue.textContent = formatSliderPercent(widthScale)
+    if (!carSizeInfo) return
+    const ratioOption = getCarRatioById(carRatioSelect.value)
+    if (clamped) {
+      const maxPct = Math.round(resolveMaxWidthScale(ratioOption.ratio) * 100)
+      carSizeInfo.textContent = `선택한 비율에서는 폭 ${maxPct}%가 최대입니다`
+      return
+    }
+    const validation = validateCarSize(widthScale, ratioOption.ratio)
+    const bodyWidthPx = engine.maze.cellSize * widthScale
+    const bodyLengthPx = bodyWidthPx * ratioOption.ratio
+    carSizeInfo.textContent =
+      `폭 ${Math.round(bodyWidthPx)}px × 길이 ${Math.round(bodyLengthPx)}px · ` +
+      `셀 대비 길이 ${Math.round(validation.lengthRatio * 100)}% · ${describeWidthClearance(validation.lengthRatio)}`
+  }
+
+  // 차체 폭 슬라이더(F1, 4-10): 비율은 그대로 두고 폭만 바꾼다 - "셀렉트는 시작점, 슬라이더는
+  // 그 위에서 자유롭게" 원칙(PRD 3-3)이라 setCarRatio가 아니라 setCorridorWidthRatio를 쓴다.
+  // 유효 상한(resolveMaxWidthScale)은 비율에 따라 하드 상한(0.7)보다 낮을 수 있어 매번 다시
+  // 계산해서 클램프한다 - <input max>는 change 핸들러가 갱신하지만, 프로그램적으로 값이 그
+  // 밖에서 들어올 가능성(예: 복원 경로)까지 방어한다.
+  function onCarWidthSliderInput() {
+    const ratioOption = getCarRatioById(carRatioSelect.value)
+    const maxScale = resolveMaxWidthScale(ratioOption.ratio)
+    let value = Number(carWidthSlider.value)
+    let clamped = false
+    if (!Number.isFinite(value)) value = ratioOption.widthScale
+    if (value > maxScale) {
+      value = maxScale
+      clamped = true
+    }
+    if (value < MIN_BODY_WIDTH_RATIO) {
+      value = MIN_BODY_WIDTH_RATIO
+      clamped = true
+    }
+    if (String(value) !== carWidthSlider.value) carWidthSlider.value = String(value)
+    engine.setCorridorWidthRatio(value)
+    updateCarSizeDisplays(value, { clamped })
+    persistUiSettingsDebounced()
+  }
+  carWidthSlider?.addEventListener('input', onCarWidthSliderInput)
+  if (carWidthSlider) {
+    // 부팅 시 엔진은 이미 DEFAULT_CAR_RATIO_ID의 widthScale로 차를 만들어뒀다(SimulationEngine
+    // 생성자) - 여기서는 화면 문구만 그 값에 맞춘다(모터 슬라이더의 updateMotorTuning() 최초
+    // 호출과 같은 역할).
+    carWidthSlider.max = String(resolveMaxWidthScale(getCarRatioById(carRatioSelect.value).ratio))
+    updateCarSizeDisplays(Number(carWidthSlider.value))
+  }
 
   // (요구사항 3, 선택) 바닥 재질을 바꿀 때마다 유효 마찰/가속/최고속도/회전 수치를 화면에 노출한다.
   const floorMaterialInfo = document.querySelector('#floor-material-info')
@@ -751,6 +837,10 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   function currentCarFloorMotorSettings() {
     return {
       carRatioId: carRatioSelect.value,
+      // F1(4-10): 슬라이더가 생겼으니 engine.corridorWidthRatio(실측)이 아니라 슬라이더 값을
+      // 그대로 읽는다 - 둘은 onCarWidthSliderInput/change 핸들러가 항상 같게 유지하지만,
+      // "사용자가 설정한 값"이라는 의미상 슬라이더 쪽이 이 함수의 취지에 더 맞는다.
+      carWidthScale: carWidthSlider ? Number(carWidthSlider.value) : engine.corridorWidthRatio,
       floorMaterialId: floorMaterialSelect.value,
       motorPowerScale: Number(motorPowerSlider.value),
       turnPowerScale: Number(turnPowerSlider.value),
@@ -774,16 +864,16 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    * F5(4-6): 이번 실행에 실제로 쓰인 하이퍼파라미터 스냅샷 - recordRunIfFinished가
    * createRunResult(tuning)로 그대로 넘긴다(RunHistory.js의 normalizeTuning이 검증/보정한다).
    *
-   * carWidthScale/bodyWidthPx/bodyLengthPx: F1(차체 폭 슬라이더)이 아직 없어 사용자가 직접
-   * 조작하는 값이 아니라, 엔진이 지금 쓰고 있는 실측값(engine.corridorWidthRatio, engine.car의
-   * 실제 px 치수)을 그대로 읽는다 - F1이 들어와 슬라이더가 생기면 이 함수는 손댈 필요 없이
-   * 슬라이더가 반영된 엔진 상태를 그대로 읽어가게 된다(경로가 이미 뚫려 있다).
+   * carWidthScale: F1(4-10)부터 currentCarFloorMotorSettings()가 슬라이더 값을 직접 채워주므로
+   * 여기서 다시 읽지 않는다(engine.corridorWidthRatio와 항상 같은 값이지만, 두 곳에서 따로
+   * 읽으면 나중에 하나만 고치고 잊는 사고가 난다 - 이전엔 슬라이더가 없어 여기서 엔진 값을
+   * 직접 읽었었다).
+   * bodyWidthPx/bodyLengthPx: 여전히 진짜 파생값(px)이라 엔진에서 실측값을 그대로 읽는다.
    * sensorConfig: F3/F4가 없어 조작할 방법 자체가 없으므로 항상 null이다.
    */
   function currentTuning() {
     return {
       ...currentCarFloorMotorSettings(),
-      carWidthScale: engine.corridorWidthRatio,
       bodyWidthPx: engine.car.width,
       bodyLengthPx: engine.car.length,
       cellSize: engine.maze.cellSize,
@@ -850,6 +940,21 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     // 대신, 이미 있는 갱신 함수를 그대로 호출한다 - 리스너 구현이 바뀌어도 여기가 깨지지 않는다.
     const carRatioOption = getCarRatioById(carRatioSelect.value)
     engine.setCarRatio(carRatioOption.ratio, carRatioOption.widthScale)
+
+    // F1(4-10): 차폭은 비율 복원 "다음"에 처리해야 한다 - 유효 상한(resolveMaxWidthScale)이
+    // 비율에 따라 달라지므로, 저장된 폭이 지금 막 복원한 비율에서는 더 이상 유효하지 않을 수
+    // 있다(clampSliderValue가 그 상한으로 눌러 담는다). 저장된 값이 없거나 손상됐으면
+    // engine이 이미 갖고 있는(=비율의 기본 widthScale) 값을 그대로 화면에 반영한다.
+    if (carWidthSlider) {
+      const maxScale = resolveMaxWidthScale(carRatioOption.ratio)
+      carWidthSlider.max = String(maxScale)
+      const restoredWidth = clampSliderValue(saved.carWidthScale, { min: MIN_BODY_WIDTH_RATIO, max: maxScale })
+      const widthToApply = restoredWidth !== null ? restoredWidth : Number(carWidthSlider.value)
+      carWidthSlider.value = String(widthToApply)
+      engine.setCorridorWidthRatio(widthToApply)
+      updateCarSizeDisplays(widthToApply)
+    }
+
     engine.setFloorMaterial(getFloorMaterialById(floorMaterialSelect.value))
     updateMotorTuning()
 
@@ -1026,6 +1131,19 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
     const carRatioOption = getCarRatioById(carRatioSelect.value)
     engine.setCarRatio(carRatioOption.ratio, carRatioOption.widthScale)
+
+    // F1(4-10): restoreUiSettings()와 같은 순서 - 비율을 먼저 되돌린 다음에야 그 비율의
+    // 유효 상한을 계산해 저장된 차폭을 clamp할 수 있다.
+    if (carWidthSlider) {
+      const maxScale = resolveMaxWidthScale(carRatioOption.ratio)
+      carWidthSlider.max = String(maxScale)
+      const restoredWidth = clampSliderValue(tuning.carWidthScale, { min: MIN_BODY_WIDTH_RATIO, max: maxScale })
+      const widthToApply = restoredWidth !== null ? restoredWidth : Number(carWidthSlider.value)
+      carWidthSlider.value = String(widthToApply)
+      engine.setCorridorWidthRatio(widthToApply)
+      updateCarSizeDisplays(widthToApply)
+    }
+
     engine.setFloorMaterial(getFloorMaterialById(floorMaterialSelect.value))
     updateMotorTuning() // 모터 슬라이더 표시 문구 + engine.setMotorTuning + 바닥재질 정보문구까지 갱신
 

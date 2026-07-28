@@ -74,9 +74,18 @@ export function formatOutcome(status) {
 //
 // bodyWidthPx/bodyLengthPx/cellSize는 배지 비교에서 뺀다 - 미로(cellSize)만 바뀌어도
 // 값이 달라지는 파생/표시용 정보라, 여기 넣으면 "미로만 바꿨는데 설정이 바뀐 것"으로
-// 오판한다. carWidthScale도 지금은(F1 이전) carRatioId가 정하는 고정값이라 carRatioId 차이와
-// 중복 표시되므로 뺐다 - F1이 실제 슬라이더를 들이면 이 목록에 추가해야 한다.
-const TUNING_DIFF_FIELDS = ['carRatioId', 'floorMaterialId', 'motorPowerScale', 'turnPowerScale', 'dragScale', 'sensorConfig']
+// 오판한다. carWidthScale은 F1(4-10) 이전에는 carRatioId가 정하는 종속값이라 뺐었지만,
+// 차폭 슬라이더가 들어와 carRatioId와 독립적으로 바뀌는 값이 된 이상 빼두면 "차폭만 다른
+// 두 기록"이 배지/★ 비교에서 "같은 설정"으로 오판된다 - 그래서 다시 넣는다.
+const TUNING_DIFF_FIELDS = [
+  'carRatioId',
+  'carWidthScale',
+  'floorMaterialId',
+  'motorPowerScale',
+  'turnPowerScale',
+  'dragScale',
+  'sensorConfig',
+]
 
 /** 두 tuning 값이 사실상 같은 필드값을 갖는지(참조 동일성이 아니라 값 비교). */
 function tuningFieldEquals(a, b) {
@@ -108,6 +117,11 @@ export function formatTuningBadge(tuning) {
   const parts = []
   if (tuning.carRatioId && tuning.carRatioId !== DEFAULT_TUNING.carRatioId) {
     parts.push(`차체 ${getCarRatioById(tuning.carRatioId).label}`)
+  }
+  // F1(4-10): 차폭은 이제 슬라이더로 carRatioId와 독립적으로 바뀐다 - TUNING_DIFF_FIELDS에
+  // 추가한 것과 같은 이유로, 배지 문구에도 반영해야 "차폭만 다른" 기록이 "기본"으로 보이지 않는다.
+  if (Number.isFinite(tuning.carWidthScale) && tuning.carWidthScale !== DEFAULT_TUNING.carWidthScale) {
+    parts.push(`차폭${Math.round(tuning.carWidthScale * 100)}%`)
   }
   if (tuning.floorMaterialId && tuning.floorMaterialId !== DEFAULT_TUNING.floorMaterialId) {
     parts.push(FLOOR_SHORT_LABEL[tuning.floorMaterialId] ?? getFloorMaterialById(tuning.floorMaterialId).label)

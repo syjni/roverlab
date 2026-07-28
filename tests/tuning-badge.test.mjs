@@ -59,6 +59,20 @@ test('formatTuningBadge: bodyWidthPx/bodyLengthPx/cellSize 차이는 배지에 �
   assert.equal(badge.variant, 'default')
 })
 
+// F1(4-10) 선행조건: carWidthScale이 carRatioId와 독립적인 슬라이더 값이 된 이상,
+// 차폭만 달라도 배지/비교 판정에서 "다른 설정"으로 잡혀야 한다(runHistoryUi.js TUNING_DIFF_FIELDS).
+test('formatTuningBadge: 차폭(carWidthScale)만 달라도 "기본"이 아니라 변경으로 표시한다', () => {
+  const badge = formatTuningBadge({ ...DEFAULT_TUNING, carWidthScale: 0.35 })
+  assert.equal(badge.variant, 'modified')
+  assert.match(badge.text, /차폭35%/)
+})
+
+test('isDifferentTuning: 차폭(carWidthScale)만 달라도 true (carRatioId는 같아도)', () => {
+  const a = { ...DEFAULT_TUNING, carWidthScale: 0.5 }
+  const b = { ...DEFAULT_TUNING, carWidthScale: 0.35 }
+  assert.equal(isDifferentTuning(a, b), true)
+})
+
 test('formatTuningBadge: title에 hover용 전체 문구가 들어간다', () => {
   const badge = formatTuningBadge({ ...DEFAULT_TUNING, motorPowerScale: 1.2 })
   assert.match(badge.title, /모터120%/)
