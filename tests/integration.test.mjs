@@ -225,6 +225,9 @@ test('통합: drive(sensor)가 이상한 값을 반환해도 앱이 죽지 않�
 test('통합: 여러 예제 x 여러 미로 조합을 돌려도 예외 없이 finished/crashed/timeout 중 하나로 항상 결론이 난다', () => {
   const mazes = {
     practice: createPresetMaze(),
+    // F2(4-9): 초소형 미로도 여기 섞어 EXAMPLE_ALGORITHMS 5종이 예외/무한대기 없이 항상
+    // 결론이 나는지 확인한다(PRD 4-5 "4×4에서 예제 알고리즘 5종이 모두 정상 동작" 수용 기준).
+    dfsTiny: generateDfsMaze({ rows: 4, cols: 4, cellSize: 90, seed: 1 }),
     dfsSmall: generateDfsMaze({ rows: 8, cols: 8, cellSize: 44, seed: 1 }),
     dfsMedium: generateDfsMaze({ rows: 10, cols: 10, cellSize: 36, seed: 20260728 }),
   }

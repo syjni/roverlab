@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { Maze } from '../src/maze/Maze.js'
 import { createPresetMaze } from '../src/maze/presetMazes.js'
 import { generateDfsMaze, braidMaze, createSeededRandom } from '../src/maze/generateMaze.js'
-import { PRESETS, RANDOM_SIZE_OPTIONS, getPresetById, getRandomSizeById } from '../src/maze/mazeCatalog.js'
+import { PRESETS, RANDOM_SIZE_OPTIONS, getPresetById, getRandomSizeById, generateRandomMaze } from '../src/maze/mazeCatalog.js'
 import { getCellWallSegments, getAllWallSegments } from '../src/maze/wallSegments.js'
 import { getStartFacingAngle } from '../src/maze/startFacing.js'
 import { bfsReachableCount, bfsStartToGoalReachable } from './helpers.mjs'
@@ -117,6 +117,63 @@ test('mazeCatalog: 랜덤 크기 옵션들이 실제로 해당 크기의 미로�
     assert.equal(maze.cols, size.cols)
   }
   assert.equal(getRandomSizeById('medium').id, 'medium')
+})
+
+// ---------------------------------------------------------------------------
+// F2(4-9): 초소형 미로(tiny 4x4 / mini 5x5) - docs/07.27_4차_기능개선안.md 4장
+// ---------------------------------------------------------------------------
+
+test('F2: RANDOM_SIZE_OPTIONS 맨 앞에 tiny(4x4)/mini(5x5)가 PRD 4-3의 cellSize 그대로 있다', () => {
+  assert.deepEqual(
+    RANDOM_SIZE_OPTIONS.slice(0, 2).map((size) => size.id),
+    ['tiny', 'mini'],
+    'tiny/mini는 "빠르게 여러 번 돌려본다"는 용도라 목록 맨 앞이어야 한다',
+  )
+  assert.equal(getRandomSizeById('tiny').rows, 4)
+  assert.equal(getRandomSizeById('tiny').cols, 4)
+  assert.equal(getRandomSizeById('tiny').cellSize, 90, 'cellSize는 물리 좌표계에 직접 영향을 주므로 PRD 표 값을 지켜야 한다')
+  assert.equal(getRandomSizeById('mini').rows, 5)
+  assert.equal(getRandomSizeById('mini').cols, 5)
+  assert.equal(getRandomSizeById('mini').cellSize, 72)
+  // 새로고침 복원(SimulatorPage.restoreUiSettings)이 저장된 sizeId를 그대로 되찾는 것도
+  // 결국 getRandomSizeById가 폴백하지 않고 정확히 그 항목을 찾아주는가로 귀결된다.
+  assert.equal(getRandomSizeById('tiny').id, 'tiny', '없는 id로 취급돼 기본값으로 폴백하면 안 된다')
+  assert.equal(getRandomSizeById('mini').id, 'mini')
+})
+
+test('F2: tiny/mini 랜덤 미로는 여러 시드에서 항상 100% 연결이고 시작->도착 경로가 있다', () => {
+  // generateRandomMaze는 시드를 받지 않는 API(랜덤 모드는 원래 매번 다르게 나와야 함)라,
+  // 재현성이 필요한 이 테스트는 presetMazes.js와 같은 관례(구조 시드 + braiding 시드 분리)로
+  // generateDfsMaze + braidMaze(0.15)를 직접 재현한다 - mazeCatalog.js의 SMALL_MAZE_BRAID_RATIO와
+  // 반드시 같은 값(0.15)을 써야 실제 동작을 검증하는 테스트가 된다.
+  for (const id of ['tiny', 'mini']) {
+    const size = getRandomSizeById(id)
+    for (let seed = 1; seed <= 15; seed++) {
+      const maze = generateDfsMaze({ ...size, seed })
+      braidMaze(maze, createSeededRandom(seed + 10_000), 0.15)
+      assert.equal(bfsReachableCount(maze), size.rows * size.cols, `${id} seed=${seed}: 100% 연결`)
+      assert.ok(bfsStartToGoalReachable(maze), `${id} seed=${seed}: 시작->도착 경로 존재`)
+    }
+  }
+})
+
+test('F2: generateRandomMaze는 tiny/mini에서만 braiding하고, 기존 8x8 이상 크기는 손대지 않는다', () => {
+  // "동작을 바꾸면 안 된다"는 제약을 구조 비교 대신 "braiding 난수 호출 여부"로 기계적으로 확인한다.
+  // (구조 비교가 어려운 이유: 랜덤 모드는 시드가 없어 같은 입력에도 매번 다른 미로가 나온다.)
+  for (const size of RANDOM_SIZE_OPTIONS) {
+    let braidRandomCalls = 0
+    const spyRandom = () => {
+      braidRandomCalls += 1
+      return Math.random()
+    }
+    generateRandomMaze(size, { random: spyRandom })
+
+    if (size.rows <= 5) {
+      assert.ok(braidRandomCalls > 0, `${size.id}(rows<=5)는 braiding을 적용해야 한다`)
+    } else {
+      assert.equal(braidRandomCalls, 0, `${size.id}(rows>5)는 지금까지처럼 braiding을 적용하면 안 된다`)
+    }
+  }
 })
 
 test('startFacing(8일차 개선 #1): 동쪽이 열려 있으면 각도 0(동쪽)을 고른다', () => {

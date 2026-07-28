@@ -9,6 +9,9 @@ import { createPresetMaze } from '../src/maze/presetMazes.js'
 import { toManualInput } from '../src/car/manualControl.js'
 import { FLOOR_MATERIALS, getFloorMaterialById } from '../src/car/floorMaterials.js'
 import { CAR_RATIO_OPTIONS, getCarRatioById } from '../src/car/carRatioOptions.js'
+import { generateDfsMaze, braidMaze, createSeededRandom } from '../src/maze/generateMaze.js'
+import { getRandomSizeById } from '../src/maze/mazeCatalog.js'
+import { getStartFacingAngle } from '../src/maze/startFacing.js'
 
 test('Car: 전진 입력 시 가속하다 maxSpeed에서 clamp 된다', () => {
   const car = new Car({ x: 0, y: 0, maxSpeed: 220, acceleration: 400 })
@@ -270,4 +273,33 @@ test('sensors(8일차): rightForward는 front(0도)와 right(90도) 사이 55도
   // 한 변 30(반너비)인 정사각형 안, 중심에서 55도 방향 레이는 sin(55deg)*t = 30인 지점에서 벽에 닿는다.
   const expected = 30 / Math.sin((55 * Math.PI) / 180)
   assert.ok(Math.abs(sensors.rightForward.distance - expected) < 0.5)
+})
+
+// ---------------------------------------------------------------------------
+// F2(4-9) 수용 기준: 4x4(tiny) 미로에서 가장 큰 차체(2:1)도 출발 즉시 충돌하지 않는다.
+// PRD 4-5 체크리스트 항목. 전체 {비율}x{미로} 스윕(PRD 10-2)은 F1 범위이므로 여기서는
+// 이번에 추가한 tiny 크기에 대한 이 특정 수용 기준만 좁게 검증한다.
+// ---------------------------------------------------------------------------
+test('F2: 4x4(tiny) 미로에서 2:1 차체는 여러 시드/시작셀에서 출발 즉시 충돌하지 않는다', () => {
+  const tiny = getRandomSizeById('tiny')
+  const ratio = getCarRatioById('2:1')
+
+  for (let seed = 1; seed <= 15; seed++) {
+    const maze = generateDfsMaze({ ...tiny, seed })
+    braidMaze(maze, createSeededRandom(seed + 10_000), 0.15) // mazeCatalog.generateRandomMaze와 같은 비율
+
+    const car = new Car({
+      x: (maze.start.col + 0.5) * maze.cellSize,
+      y: (maze.start.row + 0.5) * maze.cellSize,
+      angle: getStartFacingAngle(maze),
+      width: maze.cellSize * ratio.widthScale,
+      carRatio: ratio.ratio,
+    })
+
+    assert.equal(
+      checkCarCollision(maze, car.x, car.y, car.angle, car.width, car.length),
+      false,
+      `seed=${seed}: 정지 상태에서 충돌하면 안 됨 (width=${car.width.toFixed(1)}, length=${car.length.toFixed(1)}, cellSize=${maze.cellSize})`,
+    )
+  }
 })

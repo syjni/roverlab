@@ -1,6 +1,6 @@
 import { renderMaze, renderCar, renderSensors, renderTrail } from '../render/renderer.js'
 import { computeSensors } from '../car/sensors.js'
-import { PRESETS, RANDOM_SIZE_OPTIONS, getPresetById, getRandomSizeById, generateDfsMaze } from '../maze/mazeCatalog.js'
+import { PRESETS, RANDOM_SIZE_OPTIONS, getPresetById, getRandomSizeById, generateRandomMaze } from '../maze/mazeCatalog.js'
 import { CAR_RATIO_OPTIONS, DEFAULT_CAR_RATIO_ID, getCarRatioById } from '../car/carRatioOptions.js'
 import { FLOOR_MATERIALS, DEFAULT_FLOOR_MATERIAL_ID, getFloorMaterialById } from '../car/floorMaterials.js'
 import { createKeyboardInput } from '../input/keyboard.js'
@@ -354,7 +354,9 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       },
     },
     random: {
-      apply: () => loadMaze(generateDfsMaze(getRandomSizeById(sizeSelect.value))),
+      // F2: generateRandomMaze가 초소형(tiny/mini)에만 braiding을 적용한다 - small/medium/large는
+      // 지금까지와 동일하게 순수 DFS 완전 미로 그대로다(mazeCatalog.js 주석 참고).
+      apply: () => loadMaze(generateRandomMaze(getRandomSizeById(sizeSelect.value))),
       selection: () => {
         const size = getRandomSizeById(sizeSelect.value)
         return { id: `random-${size.id}`, label: size.label }
