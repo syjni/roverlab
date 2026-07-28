@@ -24,7 +24,13 @@ import { createRunHistoryPanel } from './runHistoryPanel.js'
 import { getAlgorithmColor, formatMazeDimensions } from './runHistoryUi.js'
 import { getResetDriveStatus, syncAutopilotToggle } from './simulatorUiState.js'
 import { assertMazeModeCoverage, isMazeFieldHidden, normalizeMazeMode, DEFAULT_MAZE_MODE } from './mazeModes.js'
-import { createUiSettingsStore, resolveRestoredMazeMode, clampSliderValue } from './uiSettingsStore.js'
+import {
+  createUiSettingsStore,
+  resolveRestoredMazeMode,
+  clampSliderValue,
+  UI_SETTINGS_VERSION,
+  normalizeSensorConfig,
+} from './uiSettingsStore.js'
 import { debounce } from './debounce.js'
 import {
   DEFAULT_MAZE_TOOL,
@@ -271,6 +277,13 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const motorPowerValue = document.querySelector('#motor-power-value')
   const turnPowerValue = document.querySelector('#turn-power-value')
   const dragValue = document.querySelector('#drag-value')
+  const resetVehicleSettingsBtn = document.querySelector('#reset-vehicle-settings-btn')
+
+  // 4-11(PRD 8-1): sensorConfig - F3/F4(센서 각도/오프셋/on-off 조작 UI)가 아직 없어 이 값을
+  // 직접 바꿀 화면 컨트롤은 없다. 그래도 v2 설정 스키마가 이 필드를 요구하므로, 복원된 값을
+  // 여기 담아뒀다가 저장할 때 그대로 다시 흘려보낸다("정규화 + 왕복 저장만" - UI 배선 없음).
+  // F3/F4가 들어오면 이 변수 대신 그 UI의 실제 상태를 currentUiSettings()가 읽으면 된다.
+  let currentSensorConfig = normalizeSensorConfig(null)
 
   for (const option of CAR_RATIO_OPTIONS) {
     const el = document.createElement('option')
@@ -415,6 +428,41 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   turnPowerSlider.addEventListener('input', onMotorSliderInput)
   dragSlider.addEventListener('input', onMotorSliderInput)
   updateMotorTuning()
+
+  /**
+   * "모두 기본값으로"(4-11, PRD 8-2) - 차량 설정 카드(비율/폭/바닥 재질/모터 3종) +
+   * sensorConfig까지 전부 기본값으로 되돌린다. 미로 선택(mazeMode/presetId/sizeId)은 이
+   * 카드에 속하지 않으므로 건드리지 않는다 - 사용자가 애써 골라둔 미로를 차량 설정 리셋
+   * 한 번에 잃는 건 놀라운 동작이다.
+   */
+  function resetVehicleSettingsToDefaults() {
+    const defaultRatioOption = getCarRatioById(DEFAULT_CAR_RATIO_ID)
+    carRatioSelect.value = defaultRatioOption.id
+    engine.setCarRatio(defaultRatioOption.ratio, defaultRatioOption.widthScale)
+
+    if (carWidthSlider) {
+      carWidthSlider.max = String(resolveMaxWidthScale(defaultRatioOption.ratio))
+      carWidthSlider.value = String(defaultRatioOption.widthScale)
+      engine.setCorridorWidthRatio(defaultRatioOption.widthScale)
+      updateCarSizeDisplays(defaultRatioOption.widthScale)
+    }
+
+    floorMaterialSelect.value = DEFAULT_FLOOR_MATERIAL_ID
+    engine.setFloorMaterial(getFloorMaterialById(DEFAULT_FLOOR_MATERIAL_ID))
+
+    motorPowerSlider.value = '1'
+    turnPowerSlider.value = '1'
+    dragSlider.value = '1'
+    updateMotorTuning()
+
+    // sensorConfig: F3/F4 UI가 없어 화면에 반영할 곳은 없지만, "모두 기본값으로"가 저장된
+    // 값까지 기본으로 되돌리는 이상 이 필드도 예외가 아니다 - normalizeSensorConfig(null)이
+    // 완전한 기본(전부 on) 객체를 새로 만들어준다.
+    currentSensorConfig = normalizeSensorConfig(null)
+
+    persistUiSettings()
+  }
+  resetVehicleSettingsBtn?.addEventListener('click', resetVehicleSettingsToDefaults)
 
   /*
    * ---- 미로 생성 방식(모드) 배선 ----
@@ -850,12 +898,15 @@ export function mountSimulatorPage({ onFatalError } = {}) {
 
   function currentUiSettings() {
     return {
-      version: 1,
+      version: UI_SETTINGS_VERSION,
       mazeMode: getCurrentMazeMode(),
       presetId: presetSelect.value,
       sizeId: sizeSelect.value,
       customMazeId: customMazeSelect?.value || null,
       ...currentCarFloorMotorSettings(),
+      // 4-11: F3/F4 UI가 아직 없어 currentSensorConfig는 항상 "마지막으로 복원되었거나 기본인
+      // 값"을 그대로 되돌려준다 - 이 함수가 직접 계산하지 않는다(위 변수 선언부 참고).
+      sensorConfig: currentSensorConfig,
       stageTab: stageTabs.getActive(),
     }
   }
@@ -920,6 +971,11 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     mazeModeSelect.value = mode
     syncMazeModeFields()
     applyCurrentMazeMode()
+
+    // ---- 센서 설정(4-11) ----
+    // F3/F4 UI가 없어 화면에 반영할 곳은 없지만, "정규화 + 왕복 저장"은 지금부터 지킨다 -
+    // normalizeSensorConfig가 없거나 손상된 값을 안전하게 기본값(전부 on)으로 채운다.
+    currentSensorConfig = normalizeSensorConfig(saved.sensorConfig)
 
     // ---- 차체 비율 / 바닥 재질 / 모터 튜닝 ----
     if (typeof saved.carRatioId === 'string') {
