@@ -10,50 +10,51 @@
  *     실제 clientWidth/clientHeight를 재므로, 이 파일은 그 영역을 최대한 넓게 확보한다.)
  *  4) 하단은 실행이 끝난 뒤 보는 것 — 비교표 + 최근 기록.
  *
- *  톤: 교육용 로보틱스 실험실. 밝은 쿨그레이/라벤더 배경 + 흰 카드,
- *  코발트블루·딥인디고 액센트. 미로 캔버스도 밝은 쿨그레이(--sim-bg)로 통일했고,
- *  다크 네이비는 이제 우측 "센서 관측" 패널(.card-focus) 하나에만 남겨 둔다.
+ *  톤: 자연 속에 놓인 차분한 로보틱스 실험실. 크림빛 배경 + 반투명 유리 카드,
+ *  딥 포레스트 텍스트와 오렌지 핵심 행동. 하늘색은 센서와 정보 신호에만 사용한다.
  * ============================================================================
  */
 
 :root {
   /* ---- 표면 ---- */
-  --page-bg: #f2f4fb;
-  --page-bg-2: #eaedf8;
-  --card: #ffffff;
-  --tile: #f6f7fd;
-  --tile-2: #eff1fa;
-  --border: #e3e6f3;
-  --border-strong: #cfd5ea;
+  --page-bg: #f4f5f1;
+  --page-bg-2: #edf1eb;
+  --card: rgba(255, 255, 252, 0.72);
+  --tile: rgba(255, 255, 255, 0.46);
+  --tile-2: #e9ede7;
+  --border: rgba(34, 48, 42, 0.1);
+  --border-strong: rgba(34, 48, 42, 0.18);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-edge: rgba(255, 255, 255, 0.76);
 
   /* ---- 다크 네이비 (선택적 집중 표면) ---- */
-  --navy: #151b34;
-  --navy-2: #1d2547;
-  --navy-border: #313b63;
-  --navy-text: #e7ebfa;
-  --navy-muted: #9aa4cc;
+  --navy: #1b2822;
+  --navy-2: #304238;
+  --navy-border: rgba(255, 255, 255, 0.14);
+  --navy-text: #f5f7f3;
+  --navy-muted: #c6d6de;
 
   /* ---- 텍스트 ---- */
-  --text: #56607b;
-  --text-h: #1a2038;
-  --text-muted: #838ca6;
+  --text: #59635c;
+  --text-h: #22302a;
+  --text-muted: #8d948c;
 
   /* ---- 액센트 ---- */
-  --cobalt: #2f5cf0;
-  --cobalt-hover: #2148d4;
-  --cobalt-soft: #e8edfe;
-  --indigo: #2c3376;
-  --cyan: #17a8c6;
+  --cobalt: #f28a0f;
+  --cobalt-hover: #d97806;
+  --cobalt-soft: #fff0dc;
+  --indigo: #315e4c;
+  --cyan: #74bfe0;
 
   /* ---- 상태 ---- */
-  --ok: #16855f;
-  --ok-soft: #e4f5ee;
-  --warn: #9c7414;
-  --warn-soft: #fbf2df;
-  --danger: #c2405a;
-  --danger-soft: #fceaee;
-  --info: #2f5cf0;
-  --info-soft: #e8edfe;
+  --ok: #397f32;
+  --ok-soft: #e9f4e5;
+  --warn: #96630d;
+  --warn-soft: #fff3da;
+  --danger: #a64b45;
+  --danger-soft: #f7e8e5;
+  --info: #287d9c;
+  --info-soft: #e5f3f8;
 
   /* ---- F5: 실행 기록 설정(tuning) 배지 ---- */
   --tuning-default: var(--text-muted); /* "기본" - 눈에 띄지 않게 */
@@ -61,13 +62,13 @@
   --tuning-modified-soft: #fbf1e2;
 
   /* ---- 알고리즘 구분색 (절제된 파스텔) ---- */
-  --algo-a: #4a5a8f; /* 슬레이트 — 베이스라인 */
-  --algo-b: #2f5cf0; /* 코발트 */
-  --algo-c: #17a8c6; /* 시안 */
-  --algo-d: #6a5ad8; /* 라일락 */
-  --algo-e: #1f9e73; /* 민트 */
-  --algo-f: #c98a3e; /* 옐로 */
-  --algo-g: #c4658a; /* 핑크 */
+  --algo-a: #59635c;
+  --algo-b: #f28a0f;
+  --algo-c: #74bfe0;
+  --algo-d: #758d7e;
+  --algo-e: #4ca33f;
+  --algo-f: #c99443;
+  --algo-g: #b87572;
 
   /*
    * ---- 캔버스 데이터 색 (renderer.js COLORS와 반드시 같이 맞춘다) ----
@@ -78,27 +79,28 @@
    * 그래서 대비 대신 "형태"로 읽히게 한다 — 벽은 두께로, 출발/도착은 큰 면적으로.
    * 색을 더 만지게 된다면 명도를 낮추는 쪽이 정석이다.
    */
-  --sim-bg: #eff3f9;
+  --sim-bg: #f8f9f5;
   /* 캔버스와 스테이지 배경의 명도차가 1.05:1뿐이라 경계 전용으로 한 단계 짙은 값을 따로 둔다. */
-  --sim-bg-border: #b6bfd6;
-  --sim-wall: #4a7bff;
-  --sim-start: #35c193;
-  --sim-goal: #ff8464;
-  --sim-rover: #f5c451;
-  --sim-sensor: #4fd8ef;
-  --sim-trail: rgba(245, 196, 81, 0.45);
+  --sim-bg-border: #c9d1ca;
+  --sim-wall: #395247;
+  --sim-start: #4ca33f;
+  --sim-goal: #e56f48;
+  --sim-rover: #f28a0f;
+  --sim-sensor: #58aeca;
+  --sim-trail: rgba(242, 138, 15, 0.3);
 
   /* ---- 형태 ---- */
-  --r-lg: 14px;
-  --r-md: 10px;
-  --r-sm: 7px;
-  --shadow-card: 0 1px 2px rgba(20, 26, 52, 0.04), 0 10px 26px -18px rgba(20, 26, 52, 0.22);
-  --shadow-focus: 0 1px 2px rgba(20, 26, 52, 0.14), 0 18px 34px -22px rgba(20, 26, 52, 0.5);
-  --topbar-h: 58px;
+  --r-lg: 18px;
+  --r-md: 12px;
+  --r-sm: 8px;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 2px 8px -4px rgba(34, 48, 42, 0.12),
+    0 24px 48px -32px rgba(34, 48, 42, 0.38);
+  --shadow-focus: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 22px 46px -28px rgba(34, 48, 42, 0.62);
+  --topbar-h: 62px;
   --gutter: 18px;
 
-  --sans: 'Pretendard', system-ui, 'Segoe UI', 'Malgun Gothic', Roboto, sans-serif;
-  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --sans: 'Manrope', 'Pretendard', system-ui, 'Segoe UI', 'Malgun Gothic', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   font: 15px/1.5 var(--sans);
   color: var(--text);
@@ -117,8 +119,9 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background:
-    radial-gradient(1200px 480px at 12% -10%, #eef0fd 0%, rgba(238, 240, 253, 0) 62%),
-    radial-gradient(900px 420px at 92% 0%, #e8f4f9 0%, rgba(232, 244, 249, 0) 58%),
+    radial-gradient(920px 620px at 8% -6%, rgba(116, 191, 224, 0.24), transparent 62%),
+    radial-gradient(760px 560px at 96% 4%, rgba(242, 138, 15, 0.13), transparent 60%),
+    radial-gradient(900px 700px at 55% 108%, rgba(76, 163, 63, 0.12), transparent 62%),
     var(--page-bg);
   color: var(--text);
 }
@@ -160,8 +163,9 @@ h3 {
   top: 0;
   z-index: 60;
   height: var(--topbar-h);
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: saturate(140%) blur(10px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.62));
+  backdrop-filter: saturate(180%) blur(28px);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.62);
   border-bottom: 1px solid var(--border);
 }
 
@@ -189,9 +193,9 @@ h3 {
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: linear-gradient(150deg, var(--cobalt), var(--indigo));
+  background: linear-gradient(155deg, #2f4037, #18251f);
   color: #fff;
-  box-shadow: 0 4px 12px -4px rgba(47, 92, 240, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 5px 14px -7px rgba(242, 138, 15, 0.7);
 }
 
 .brand-mark svg {
@@ -367,15 +371,19 @@ h3 {
    ========================================================================== */
 
 .card {
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-lg);
-  background: var(--card);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 252, 0.56));
+  backdrop-filter: blur(24px) saturate(165%);
   box-shadow: var(--shadow-card);
 }
 
 .card-focus {
   border-color: var(--navy-border);
-  background: linear-gradient(168deg, var(--navy-2) 0%, var(--navy) 78%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 34%),
+    linear-gradient(158deg, rgba(48, 66, 56, 0.96), rgba(27, 40, 34, 0.98));
+  backdrop-filter: blur(28px) saturate(150%);
   color: var(--navy-text);
   box-shadow: var(--shadow-focus);
 }
@@ -753,13 +761,14 @@ h3 {
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  background: var(--tile);
+  background: rgba(34, 48, 42, 0.05);
+  backdrop-filter: blur(12px);
 }
 
 .tool-btn {
   flex: 1 1 auto;
   padding: 6px 10px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--r-sm);
   background: none;
   color: var(--text-muted);
@@ -776,9 +785,10 @@ h3 {
 }
 
 .tool-btn[aria-pressed='true'] {
-  background: var(--card);
+  border: 1px solid var(--glass-edge);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.64));
   color: var(--text-h);
-  box-shadow: 0 1px 3px rgba(20, 26, 52, 0.1);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px -5px rgba(34, 48, 42, 0.36);
 }
 
 .tool-btn:disabled {
@@ -788,7 +798,7 @@ h3 {
 
 .tool-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.22);
+  box-shadow: 0 0 0 3px rgba(242, 138, 15, 0.22);
 }
 
 /* 이름 변경 / 삭제처럼 나란히 놓는 보조 버튼 줄 */
@@ -829,11 +839,12 @@ h3 {
   width: 100%;
   height: 36px;
   padding: 0 30px 0 11px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-edge);
   border-radius: var(--r-md);
-  background: var(--card)
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0.42)),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23838ca6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     no-repeat right 9px center;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 6px -4px rgba(34, 48, 42, 0.18);
   color: var(--text-h);
   font: inherit;
   font-size: 12.5px;
@@ -844,13 +855,13 @@ h3 {
 }
 
 .select:hover {
-  border-color: #b8c0dc;
+  border-color: rgba(242, 138, 15, 0.48);
 }
 
 .select:focus-visible {
   outline: none;
   border-color: var(--cobalt);
-  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.16);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 0 0 3px rgba(242, 138, 15, 0.18);
 }
 
 .select:disabled {
@@ -874,7 +885,12 @@ h3 {
   font-size: 12.5px;
   font-weight: 650;
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 7px -5px rgba(34, 48, 42, 0.32);
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.25, 1), background 0.18s ease,
+    border-color 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
 }
 
 .btn-icon {
@@ -894,35 +910,59 @@ h3 {
 }
 
 .btn-primary {
-  background: var(--cobalt);
-  color: #fff;
-  box-shadow: 0 6px 16px -8px rgba(47, 92, 240, 0.7);
+  border-color: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(165deg, rgba(255, 194, 84, 0.9), rgba(242, 138, 15, 0.82) 52%, rgba(220, 112, 6, 0.88));
+  color: #22302a;
+  box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.85), inset 0 -10px 18px -14px rgba(122, 57, 0, 0.7),
+    0 13px 26px -15px rgba(242, 138, 15, 0.72), 0 2px 4px rgba(34, 48, 42, 0.12);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--cobalt-hover);
+  background: linear-gradient(165deg, #ffd184, #f79b25 52%, #e27b0b);
+  box-shadow: inset 0 2px 1px #fff, inset 0 -10px 18px -14px rgba(122, 57, 0, 0.62),
+    0 18px 32px -16px rgba(242, 138, 15, 0.78);
+  filter: saturate(1.08);
+  transform: translateY(-1px);
 }
 
 .btn-outline {
-  border-color: var(--border-strong);
-  background: var(--card);
+  border-color: var(--glass-edge);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76), rgba(255, 255, 255, 0.4));
+  backdrop-filter: blur(18px) saturate(150%);
   color: var(--text-h);
 }
 
 .btn-outline:hover:not(:disabled) {
-  border-color: #b8c0dc;
-  background: var(--tile);
+  border-color: rgba(242, 138, 15, 0.46);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 247, 236, 0.62));
+  box-shadow: inset 0 1px 0 #fff, 0 9px 20px -13px rgba(242, 138, 15, 0.7);
+  transform: translateY(-1px);
 }
 
 .btn-soft {
-  border-color: var(--cobalt-soft);
-  background: var(--cobalt-soft);
-  color: var(--indigo);
+  border-color: rgba(76, 163, 63, 0.2);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.68), rgba(76, 163, 63, 0.16));
+  color: #315e4c;
 }
 
 .btn-soft:hover:not(:disabled) {
-  border-color: #cfdafd;
-  background: #dde5fd;
+  border-color: rgba(76, 163, 63, 0.42);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.8), rgba(76, 163, 63, 0.22));
+  transform: translateY(-1px);
+}
+
+.btn-quiet {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.24);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.btn-quiet:hover:not(:disabled) {
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.58);
+  color: var(--text-h);
 }
 
 .btn:disabled {
@@ -933,7 +973,7 @@ h3 {
 
 .btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.22);
+  box-shadow: 0 0 0 3px rgba(242, 138, 15, 0.25);
 }
 
 .run-actions {
@@ -957,7 +997,7 @@ h3 {
 }
 
 .switch-field:hover:not(:has(input:disabled)) {
-  border-color: #b8c0dc;
+  border-color: rgba(242, 138, 15, 0.38);
   background: var(--tile-2);
 }
 
@@ -980,7 +1020,7 @@ h3 {
   width: 34px;
   height: 20px;
   border-radius: 999px;
-  background: #ccd3e6;
+  background: #c8cec8;
   transition: background 0.16s ease;
 }
 
@@ -1005,7 +1045,7 @@ h3 {
 }
 
 .switch-field input:focus-visible + .switch-track {
-  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.22);
+  box-shadow: 0 0 0 3px rgba(242, 138, 15, 0.22);
 }
 
 .switch-text {
@@ -1061,7 +1101,8 @@ h3 {
   width: 100%;
   height: 5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--cobalt-soft), var(--tile-2));
+  background: linear-gradient(90deg, rgba(242, 138, 15, 0.26), rgba(34, 48, 42, 0.08));
+  box-shadow: inset 0 1px 2px rgba(34, 48, 42, 0.12);
   outline: none;
   cursor: pointer;
 }
@@ -1073,7 +1114,7 @@ h3 {
   border: 2px solid #fff;
   border-radius: 50%;
   background: var(--cobalt);
-  box-shadow: 0 1px 4px rgba(20, 26, 52, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 8px rgba(88, 49, 4, 0.28);
   cursor: pointer;
 }
 
@@ -1087,7 +1128,7 @@ h3 {
 }
 
 .slider-field input[type='range']:focus-visible {
-  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.18);
+  box-shadow: 0 0 0 3px rgba(242, 138, 15, 0.2);
 }
 
 /* ==========================================================================
@@ -1121,12 +1162,13 @@ h3 {
   padding: 3px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  background: var(--tile);
+  background: rgba(34, 48, 42, 0.05);
+  backdrop-filter: blur(12px);
 }
 
 .stage-tab {
   padding: 6px 14px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--r-sm);
   background: none;
   color: var(--text-muted);
@@ -1142,14 +1184,15 @@ h3 {
 }
 
 .stage-tab[aria-selected='true'] {
-  background: var(--card);
+  border-color: var(--glass-edge);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.65));
   color: var(--text-h);
-  box-shadow: 0 1px 3px rgba(20, 26, 52, 0.1);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px -5px rgba(34, 48, 42, 0.34);
 }
 
 .stage-tab:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.22);
+  box-shadow: 0 0 0 3px rgba(242, 138, 15, 0.22);
 }
 
 .stage-meta {
@@ -1294,8 +1337,8 @@ h3 {
  */
 .stage-panel-canvas {
   padding: 20px;
-  background-image: linear-gradient(rgba(207, 213, 234, 0.34) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(207, 213, 234, 0.34) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(57, 82, 71, 0.075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57, 82, 71, 0.075) 1px, transparent 1px);
   background-size: 26px 26px;
   background-color: var(--page-bg-2);
 }
@@ -1332,7 +1375,8 @@ h3 {
   border: 1px solid var(--sim-bg-border);
   border-radius: var(--r-md);
   background: var(--sim-bg);
-  box-shadow: 0 1px 3px rgba(20, 26, 52, 0.08), 0 20px 40px -30px rgba(20, 26, 52, 0.38);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 7px -4px rgba(34, 48, 42, 0.22),
+    0 24px 46px -30px rgba(34, 48, 42, 0.48);
 }
 
 /* ---- 코드 패널 ---- */
@@ -1380,7 +1424,7 @@ h3 {
   pointer-events: none;
   overflow: hidden;
   background: none;
-  color: #ccd3e6;
+  color: #d9e3dc;
 }
 
 .code-editor > pre.code-editor-highlight > code[class*='language-'] {
@@ -2205,7 +2249,7 @@ h3 {
 .history-add:focus-visible,
 .history-rerun:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(47, 92, 240, 0.22);
+  box-shadow: 0 0 0 3px rgba(242, 138, 15, 0.22);
 }
 
 /* ==========================================================================
@@ -2321,6 +2365,11 @@ h3 {
 
   .compare-table {
     overflow-x: auto;
+  }
+
+  /* 표의 내부 최소 폭은 자체 스크롤 영역 안에만 머물러야 하며 페이지 전체 폭을 밀지 않는다. */
+  .compare-panel {
+    overflow: hidden;
   }
 
   .compare-row {

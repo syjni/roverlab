@@ -14,18 +14,18 @@ import { resolveSensorOrigin } from '../car/sensorConfig.js'
  * 흰 점이라는 인상은 지키되 링(sensorDotRing)을 둘러서 위치를 읽을 수 있게 했다.
  */
 const COLORS = {
-  background: '#eff3f9',
-  wall: '#4a7bff',
-  start: '#35c193',
-  goal: '#ff8464',
-  car: '#f5c451',
-  carNose: '#8a6d1a',
-  sensor: '#4fd8ef',
+  background: '#f8f9f5',
+  wall: '#395247',
+  start: '#4ca33f',
+  goal: '#e56f48',
+  car: '#f28a0f',
+  carNose: '#8b4b06',
+  sensor: '#58aeca',
   sensorDot: '#ffffff',
   sensorDotRing: '#1d8ba6',
   sensorOrigin: '#1d8ba6',
   sensorOriginSelected: '#f28a0f',
-  trail: 'rgba(245, 196, 81, 0.45)',
+  trail: 'rgba(242, 138, 15, 0.30)',
 };
 
 /**

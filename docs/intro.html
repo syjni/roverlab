@@ -30,11 +30,11 @@
     --ink: var(--text-h);
     --ink-soft: var(--text);
     --ink-faint: var(--text-muted);
-    --hedge: var(--cobalt);
-    --hedge-2: var(--cobalt-hover);
-    --hedge-soft: var(--cobalt-soft);
-    --brass: var(--indigo);
-    --brass-soft: rgba(44, 51, 118, 0.12);
+    --hedge: var(--navy-2);
+    --hedge-2: var(--navy);
+    --hedge-soft: rgba(49, 94, 76, 0.12);
+    --brass: var(--cobalt);
+    --brass-soft: rgba(242, 138, 15, 0.14);
     --line: var(--border);
     --shadow: var(--shadow-card);
     --font-body: var(--sans);
@@ -161,8 +161,9 @@
     display: flex;
     gap: 14px;
     padding: 26px 26px;
-    border-radius: 3px;
-    background: var(--hedge);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 18px;
+    background: linear-gradient(158deg, var(--navy-2), var(--navy));
     margin: 8px 0 30px;
     box-shadow: var(--shadow);
   }
@@ -179,7 +180,8 @@
     background: var(--bg-panel);
     border: 1px solid var(--line);
     border-left: 3px solid var(--brass);
-    border-radius: 2px;
+    border-radius: 14px;
+    backdrop-filter: blur(18px);
     padding: 16px 20px;
     margin: 8px 0 16px;
     font-family: var(--font-serif);
