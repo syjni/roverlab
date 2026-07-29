@@ -61,7 +61,7 @@ test('controlMode 매핑: manual/auto/mixed → 대문자, 그 외 → 대시', 
 test('status 매핑: 각 상태의 한국어 문구, 알 수 없으면 대시', () => {
   assert.equal(formatStatus('idle'), '실행 전')
   assert.equal(formatStatus('running'), '실행 중')
-  assert.equal(formatStatus('finished'), '완주')
+  assert.equal(formatStatus('finished'), '주행 완료')
   assert.equal(formatStatus('crashed'), '충돌 종료')
   assert.equal(formatStatus('timeout'), '시간 초과')
   assert.equal(formatStatus('nope'), '—')
@@ -121,7 +121,7 @@ test('toRunMetricsView: 종료 스냅샷을 표시용 뷰모델로 변환', () =
   }
   const v = toRunMetricsView(snap)
   assert.equal(v.status, 'finished')
-  assert.equal(v.statusText, '완주')
+  assert.equal(v.statusText, '주행 완료')
   assert.equal(v.success, true)
   assert.equal(v.successText, '성공')
   assert.equal(v.isTerminal, true)

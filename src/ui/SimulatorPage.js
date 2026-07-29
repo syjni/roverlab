@@ -65,7 +65,7 @@ import {
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
   [RUN_STATUS.RUNNING]: '실행 중',
-  [RUN_STATUS.FINISHED]: '도착',
+  [RUN_STATUS.FINISHED]: '주행 완료!',
   [RUN_STATUS.CRASHED]: '충돌',
   [RUN_STATUS.TIMEOUT]: '시간 초과',
 }

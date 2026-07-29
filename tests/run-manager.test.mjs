@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { RunManager, RUN_STATUS, RUN_MODE } from '../src/game/RunManager.js'
+import { RunManager, RUN_STATUS, RUN_MODE, isCarAtGoal } from '../src/game/RunManager.js'
+import { Maze } from '../src/maze/Maze.js'
 
 /**
  * 개선 요구사항 1(이지/하드 모드) 단위 테스트.
@@ -41,6 +42,35 @@ test('RunManager: 이지 모드에서도 목표 도달 시에는 FINISHED로 끝
   const ended = runManager.update({ now: 1200, collided: false, reachedGoal: true, mode: RUN_MODE.EASY })
   assert.ok(ended)
   assert.equal(runManager.status, RUN_STATUS.FINISHED)
+  assert.match(runManager.result.message, /^주행 완료!/)
+})
+
+test('isCarAtGoal: 열린 통로로 차체가 도착 셀에 들어오면 중심이 경계 밖이어도 도착이다', () => {
+  const maze = new Maze({
+    rows: 1,
+    cols: 2,
+    cellSize: 100,
+    start: { row: 0, col: 0 },
+    goal: { row: 0, col: 1 },
+  })
+  maze.removeWallBetween(0, 0, 'E')
+
+  const car = { x: 70, y: 50, angle: 0, width: 40, length: 80 }
+
+  assert.equal(isCarAtGoal(maze, car), true)
+})
+
+test('isCarAtGoal: 벽 너머 도착 셀에 차체가 닿아도 통로가 닫혀 있으면 도착이 아니다', () => {
+  const maze = new Maze({
+    rows: 1,
+    cols: 2,
+    cellSize: 100,
+    start: { row: 0, col: 0 },
+    goal: { row: 0, col: 1 },
+  })
+  const car = { x: 70, y: 50, angle: 0, width: 40, length: 80 }
+
+  assert.equal(isCarAtGoal(maze, car), false)
 })
 
 test('RunManager: 이지 모드에서도 시간 제한을 넘기면 TIMEOUT으로 끝난다', () => {

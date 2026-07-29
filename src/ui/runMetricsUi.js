@@ -10,7 +10,7 @@
 export const RUN_STATUS_TEXT = {
   idle: '실행 전',
   running: '실행 중',
-  finished: '완주',
+  finished: '주행 완료',
   crashed: '충돌 종료',
   timeout: '시간 초과',
 }

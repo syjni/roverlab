@@ -18,15 +18,63 @@ export const RUN_MODE = {
 }
 
 const DEFAULT_TIME_LIMIT_MS = 60_000
-// 목표 셀 중심에서 이 비율(셀 크기 대비) 안에 차량 중심이 들어오면 "완주"로 판정한다.
-const GOAL_RADIUS_FACTOR = 0.6
 
-/** 차량이 목표 셀에 충분히 가까이 도달했는지 확인한다. */
+function carBodyIntersectsGoalCell(maze, car) {
+  const cellSize = maze.cellSize
+  const halfCell = cellSize / 2
+  const goalX = (maze.goal.col + 0.5) * cellSize
+  const goalY = (maze.goal.row + 0.5) * cellSize
+  const dx = car.x - goalX
+  const dy = car.y - goalY
+
+  const halfLength = Number.isFinite(car.length) && car.length > 0 ? car.length / 2 : 0
+  const halfWidth = Number.isFinite(car.width) && car.width > 0 ? car.width / 2 : 0
+  if (halfLength === 0 || halfWidth === 0) return false
+
+  // 차량(회전 사각형)과 목표 셀(축 정렬 사각형)의 SAT 교차 판정.
+  // 차량 중심만 보던 이전 판정은 차체 앞부분이 목표 칸에 들어와도 중심이 멀면 놓쳤다.
+  const angle = Number.isFinite(car.angle) ? car.angle : 0
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const absCos = Math.abs(cos)
+  const absSin = Math.abs(sin)
+
+  // 월드 x/y 축
+  if (Math.abs(dx) > halfCell + halfLength * absCos + halfWidth * absSin) return false
+  if (Math.abs(dy) > halfCell + halfLength * absSin + halfWidth * absCos) return false
+
+  // 차량 길이/폭 축. 목표 셀의 투영 반경은 두 축 모두 halfCell*(|cos|+|sin|)이다.
+  const goalProjection = halfCell * (absCos + absSin)
+  const alongLength = Math.abs(dx * cos + dy * sin)
+  const alongWidth = Math.abs(-dx * sin + dy * cos)
+  return alongLength <= halfLength + goalProjection && alongWidth <= halfWidth + goalProjection
+}
+
+/**
+ * 차량이 목표 셀에 들어왔는지 확인한다.
+ * - 차량 중심이 목표 셀 안에 있으면 즉시 도착.
+ * - 중심이 인접 셀에 있을 때는 두 셀 사이 통로가 열려 있고 차체가 목표 셀과 겹쳐야 도착.
+ *   이 조건이 없으면 닫힌 벽 너머 목표 칸에 차체가 닿기만 해도 완주가 되는 오판이 생긴다.
+ */
 export function isCarAtGoal(maze, car) {
-  const goalX = (maze.goal.col + 0.5) * maze.cellSize
-  const goalY = (maze.goal.row + 0.5) * maze.cellSize
-  const threshold = maze.cellSize * GOAL_RADIUS_FACTOR
-  return Math.hypot(car.x - goalX, car.y - goalY) <= threshold
+  if (!maze || !car || !Number.isFinite(car.x) || !Number.isFinite(car.y) || !(maze.cellSize > 0)) return false
+
+  const carRow = Math.floor(car.y / maze.cellSize)
+  const carCol = Math.floor(car.x / maze.cellSize)
+  if (!maze.inBounds(carRow, carCol)) return false
+  if (carRow === maze.goal.row && carCol === maze.goal.col) return true
+
+  const rowDelta = maze.goal.row - carRow
+  const colDelta = maze.goal.col - carCol
+  if (Math.abs(rowDelta) + Math.abs(colDelta) !== 1) return false
+
+  let direction = 'W'
+  if (rowDelta === -1) direction = 'N'
+  else if (rowDelta === 1) direction = 'S'
+  else if (colDelta === 1) direction = 'E'
+  if (maze.hasWall(carRow, carCol, direction)) return false
+
+  return carBodyIntersectsGoalCell(maze, car)
 }
 
 /**
@@ -66,7 +114,7 @@ export class RunManager {
     this.elapsedMs = now - this.startedAt
 
     if (reachedGoal) {
-      this._finish(RUN_STATUS.FINISHED, `완주! ${(this.elapsedMs / 1000).toFixed(2)}초`)
+      this._finish(RUN_STATUS.FINISHED, `주행 완료! ${(this.elapsedMs / 1000).toFixed(2)}초`)
       return true
     }
     if (collided && mode === RUN_MODE.HARD) {

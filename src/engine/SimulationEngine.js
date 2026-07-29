@@ -6,7 +6,7 @@ import { getStartFacingAngle } from '../maze/startFacing.js'
 import { toManualInput, MANUAL_TURN_SPEED } from '../car/manualControl.js'
 import { validateDriveResult } from '../car/driveContract.js'
 import { DriveRunner } from '../worker/driveRunner.js'
-import { RunManager, RUN_MODE, isCarAtGoal } from '../game/RunManager.js'
+import { RunManager, RUN_MODE, RUN_STATUS, isCarAtGoal } from '../game/RunManager.js'
 import { RunMetrics } from '../game/RunMetrics.js'
 import {
   getCarRatioById,
@@ -15,6 +15,7 @@ import {
 } from '../car/carRatioOptions.js'
 
 const NO_INPUT = { forward: false, backward: false, left: false, right: false, steer: 0 }
+const TERMINAL_RUN_STATUSES = new Set([RUN_STATUS.FINISHED, RUN_STATUS.CRASHED, RUN_STATUS.TIMEOUT])
 
 // 8일차 개선 #4: 6일차의 CAR_RADIUS_RATIO(0.15, 지름이 통로의 30%)는 지나치게 작았다.
 // 요구사항 문서는 실제 차로:차폭 비유(3.0~3.5m 대 2.0~2.5m)에 맞춰 0.65~0.75를 제안했지만,
@@ -250,6 +251,19 @@ export class SimulationEngine {
     this._emitStatus(message)
   }
 
+  /**
+   * 완주/충돌/시간 초과가 확정된 순간의 차량과 제어 입력을 함께 고정한다.
+   * RunManager의 타이머만 멈추고 물리 루프를 계속 돌리면 차가 도착점을 지나가 사용자는
+   * 주행이 끝나지 않은 것으로 보게 된다. 결과 메시지는 호출부에서 따로 내보내므로 여기서는
+   * 상태 메시지를 덮어쓰지 않는다.
+   */
+  _stopMotionAfterRun() {
+    this.autopilotEnabled = false
+    this.autoInput = NO_INPUT
+    this.driveDtAccumulator = 0
+    this.car.stop()
+  }
+
   setAutopilotEnabled(enabled) {
     this.autopilotEnabled = enabled
     this.autoInput = NO_INPUT
@@ -334,6 +348,13 @@ export class SimulationEngine {
     const { maze, car } = this
     const sensors = computeSensors(maze, car, { sensorConfig: this.sensorConfig })
 
+    // 종료 화면을 보고 있는 동안에는 키가 눌려 있거나 마지막 자동 입력이 남아 있어도 차량을
+    // 다시 움직이지 않는다. 새 주행(startRun) 또는 리셋(resetRun)이 상태를 풀어준다.
+    if (TERMINAL_RUN_STATUSES.has(this.runManager.status)) {
+      car.stop()
+      return { sensors, collided: false, wasRunning: false, justEnded: false }
+    }
+
     if (this.autopilotEnabled) {
       this.driveDtAccumulator += dt // 다음 drive() 호출의 sensor.dt로 넘길 실제 경과 시간을 누적
       this._requestDriveDecision(sensors) // Worker 응답은 비동기 - 도착하면 다음 프레임부터 반영됨
@@ -396,6 +417,7 @@ export class SimulationEngine {
           elapsedMs: this.runManager.elapsedMs,
           runMode: this.runMode,
         })
+        this._stopMotionAfterRun()
         this._emitStatus(this.runManager.result.message)
       }
     }

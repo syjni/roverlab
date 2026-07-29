@@ -98,6 +98,39 @@ test('SimulationEngine: 벽이 없는 1x6 직선 복도에서는 완주(FINISHED
   assert.equal(engine.runManager.status, RUN_STATUS.FINISHED)
 })
 
+test('SimulationEngine: 도착 순간 차량·자동주행·타이머가 함께 멈추고 완료 메시지를 유지한다', () => {
+  const maze = generateDfsMaze({ rows: 1, cols: 2, cellSize: 100, seed: 1 })
+  const engine = new SimulationEngine({ maze })
+  const statusMessages = []
+  engine.onStatusMessage = (message) => statusMessages.push(message)
+  engine.startRun(100)
+
+  // 차체 앞부분이 열린 통로를 지나 도착 셀에 들어온 상태를 직접 만든다.
+  engine.car.x = 70
+  engine.car.y = 50
+  engine.car.angle = 0
+  engine.car.speed = 40
+  engine.autopilotEnabled = true
+  engine.awaitingDriveResult = true
+
+  const ended = engine.tick(116, 0, NO_KEYS)
+
+  assert.equal(ended.justEnded, true)
+  assert.equal(engine.runManager.status, RUN_STATUS.FINISHED)
+  assert.equal(engine.runManager.elapsedMs, 16)
+  assert.equal(engine.car.speed, 0)
+  assert.equal(engine.autopilotEnabled, false)
+  assert.match(statusMessages.at(-1), /^주행 완료!/)
+
+  const finishedX = engine.car.x
+  const finishedY = engine.car.y
+  engine.tick(1_000, 1 / 60, FORWARD)
+
+  assert.equal(engine.car.x, finishedX)
+  assert.equal(engine.car.y, finishedY)
+  assert.equal(engine.runManager.elapsedMs, 16, '완주 뒤 타이머 값은 고정되어야 한다')
+})
+
 test('SimulationEngine: resetRun()은 주행 상태를 초기화하고 모드를 이지로 되돌린다', () => {
   const maze = createPresetMaze()
   const engine = new SimulationEngine({ maze })
