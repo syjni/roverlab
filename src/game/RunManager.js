@@ -45,11 +45,10 @@ function polygonArea(polygon) {
   return Math.abs(twiceArea) / 2
 }
 
-function carBodyOverlapRatioWithGoalCell(maze, car) {
-  const cellSize = maze.cellSize
+function carCorners(car) {
   const halfLength = Number.isFinite(car.length) && car.length > 0 ? car.length / 2 : 0
   const halfWidth = Number.isFinite(car.width) && car.width > 0 ? car.width / 2 : 0
-  if (halfLength === 0 || halfWidth === 0) return 0
+  if (halfLength === 0 || halfWidth === 0) return []
 
   const angle = Number.isFinite(car.angle) ? car.angle : 0
   const cos = Math.cos(angle)
@@ -57,17 +56,21 @@ function carBodyOverlapRatioWithGoalCell(maze, car) {
   const forward = { x: cos * halfLength, y: sin * halfLength }
   const side = { x: -sin * halfWidth, y: cos * halfWidth }
 
-  let overlapPolygon = [
+  return [
     { x: car.x + forward.x + side.x, y: car.y + forward.y + side.y },
     { x: car.x + forward.x - side.x, y: car.y + forward.y - side.y },
     { x: car.x - forward.x - side.x, y: car.y - forward.y - side.y },
     { x: car.x - forward.x + side.x, y: car.y - forward.y + side.y },
   ]
+}
 
-  const minX = maze.goal.col * cellSize
-  const maxX = minX + cellSize
-  const minY = maze.goal.row * cellSize
-  const maxY = minY + cellSize
+function carBodyOverlapRatioWithGoalCell(maze, car, corners) {
+  if (corners.length === 0) return 0
+
+  const minX = maze.goal.col * maze.cellSize
+  const maxX = minX + maze.cellSize
+  const minY = maze.goal.row * maze.cellSize
+  const maxY = minY + maze.cellSize
   const interpolateAtX = (boundary) => (from, to) => {
     const ratio = (boundary - from.x) / (to.x - from.x)
     return { x: boundary, y: from.y + (to.y - from.y) * ratio }
@@ -77,6 +80,7 @@ function carBodyOverlapRatioWithGoalCell(maze, car) {
     return { x: from.x + (to.x - from.x) * ratio, y: boundary }
   }
 
+  let overlapPolygon = corners
   overlapPolygon = clipPolygonToBoundary(overlapPolygon, (point) => point.x >= minX, interpolateAtX(minX))
   overlapPolygon = clipPolygonToBoundary(overlapPolygon, (point) => point.x <= maxX, interpolateAtX(maxX))
   overlapPolygon = clipPolygonToBoundary(overlapPolygon, (point) => point.y >= minY, interpolateAtY(minY))
@@ -86,19 +90,25 @@ function carBodyOverlapRatioWithGoalCell(maze, car) {
   return polygonArea(overlapPolygon) / (car.length * car.width)
 }
 
-function closestGoalBoundaryDirection(maze, car) {
+/**
+ * 차체 폴리곤이 목표 셀 경계 중 실제로 어느 방향으로 튀어나와 있는지 반환한다.
+ * "차량 중심에서 가장 가까운 변"을 추정하던 이전 방식은, 차가 셀 중앙을 지나 반대편(막힌 벽)에
+ * 더 가까워지는 순간 진입 방향이 그 막힌 벽으로 뒤바뀌어 겹침이 100%여도 도착을 놓치는 버그가
+ * 있었다. 실제로 셀 경계를 넘어선 모서리만 검사하면 이런 오판이 생기지 않는다.
+ */
+function goalBoundaryProtrusionDirections(maze, car, corners) {
   const minX = maze.goal.col * maze.cellSize
   const maxX = minX + maze.cellSize
   const minY = maze.goal.row * maze.cellSize
   const maxY = minY + maze.cellSize
-  const distances = [
-    { direction: 'N', distance: car.y - minY },
-    { direction: 'E', distance: maxX - car.x },
-    { direction: 'S', distance: maxY - car.y },
-    { direction: 'W', distance: car.x - minX },
-  ]
-  distances.sort((a, b) => a.distance - b.distance)
-  return distances[0].direction
+  const directions = new Set()
+  for (const corner of corners) {
+    if (corner.y < minY) directions.add('N')
+    if (corner.x > maxX) directions.add('E')
+    if (corner.y > maxY) directions.add('S')
+    if (corner.x < minX) directions.add('W')
+  }
+  return directions
 }
 
 /**
@@ -113,10 +123,14 @@ export function isCarAtGoal(maze, car) {
   const carRow = Math.floor(car.y / maze.cellSize)
   const carCol = Math.floor(car.x / maze.cellSize)
   if (!maze.inBounds(carRow, carCol)) return false
+
+  const corners = carCorners(car)
+
   if (carRow === maze.goal.row && carCol === maze.goal.col) {
-    const entryDirection = closestGoalBoundaryDirection(maze, car)
-    if (maze.hasWall(maze.goal.row, maze.goal.col, entryDirection)) return false
-    return carBodyOverlapRatioWithGoalCell(maze, car) >= GOAL_OVERLAP_RATIO
+    const protrusions = goalBoundaryProtrusionDirections(maze, car, corners)
+    const blockedByWall = [...protrusions].some((direction) => maze.hasWall(maze.goal.row, maze.goal.col, direction))
+    if (blockedByWall) return false
+    return carBodyOverlapRatioWithGoalCell(maze, car, corners) >= GOAL_OVERLAP_RATIO
   }
 
   const rowDelta = maze.goal.row - carRow
@@ -129,7 +143,7 @@ export function isCarAtGoal(maze, car) {
   else if (colDelta === 1) direction = 'E'
   if (maze.hasWall(carRow, carCol, direction)) return false
 
-  return carBodyOverlapRatioWithGoalCell(maze, car) >= GOAL_OVERLAP_RATIO
+  return carBodyOverlapRatioWithGoalCell(maze, car, corners) >= GOAL_OVERLAP_RATIO
 }
 
 /**

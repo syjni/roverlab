@@ -92,6 +92,25 @@ test('isCarAtGoal: 벽 너머 도착 셀에 차체가 닿아도 통로가 닫혀
   assert.equal(isCarAtGoal(maze, car), false)
 })
 
+test('isCarAtGoal: 막다른 도착 셀 중앙을 지나 반대편(닫힌 벽)에 더 가까워져도 도착으로 판정된다 (회귀: 지나침 버그)', () => {
+  // 도착 셀(col 1)은 서쪽만 열려 있고 동쪽은 미로 바깥 경계라 항상 닫혀 있다 - 전형적인 막다른 도착점.
+  const maze = new Maze({
+    rows: 1,
+    cols: 2,
+    cellSize: 100,
+    start: { row: 0, col: 0 },
+    goal: { row: 0, col: 1 },
+  })
+  maze.removeWallBetween(0, 0, 'E')
+
+  // 셀 1의 중심(x=150)을 지나 동쪽(닫힌 벽)에 더 가까운 x=160까지 진입한 상태.
+  // 차체는 여전히 도착 셀 안에 완전히 들어가 있다(겹침 100%) - "가장 가까운 변" 추정 방식이었다면
+  // 이 지점에서 동쪽(닫힌) 벽을 진입 방향으로 잘못 골라 도착을 놓쳤다.
+  const pastCenter = { x: 160, y: 50, angle: 0, width: 40, length: 80 }
+
+  assert.equal(isCarAtGoal(maze, pastCenter), true)
+})
+
 test('RunManager: 이지 모드에서도 시간 제한을 넘기면 TIMEOUT으로 끝난다', () => {
   const runManager = new RunManager({ timeLimitMs: 1000 })
   runManager.start(0)
