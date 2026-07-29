@@ -45,7 +45,7 @@ test('RunManager: 이지 모드에서도 목표 도달 시에는 FINISHED로 끝
   assert.match(runManager.result.message, /^주행 완료!/)
 })
 
-test('isCarAtGoal: 열린 통로로 차체가 도착 셀에 들어오면 중심이 경계 밖이어도 도착이다', () => {
+test('isCarAtGoal: 열린 통로라도 차체가 도착 셀에 절반 미만 들어오면 아직 도착이 아니다', () => {
   const maze = new Maze({
     rows: 1,
     cols: 2,
@@ -57,7 +57,26 @@ test('isCarAtGoal: 열린 통로로 차체가 도착 셀에 들어오면 중심�
 
   const car = { x: 70, y: 50, angle: 0, width: 40, length: 80 }
 
-  assert.equal(isCarAtGoal(maze, car), true)
+  assert.equal(isCarAtGoal(maze, car), false)
+})
+
+test('isCarAtGoal: 차체가 도착 셀에 절반 이상 들어오면 도착이다', () => {
+  const maze = new Maze({
+    rows: 1,
+    cols: 2,
+    cellSize: 100,
+    start: { row: 0, col: 0 },
+    goal: { row: 0, col: 1 },
+  })
+  maze.removeWallBetween(0, 0, 'E')
+
+  const justUnderHalf = { x: 99.9, y: 50, angle: 0, width: 40, length: 80 }
+  const exactlyHalf = { ...justUnderHalf, x: 100 }
+  const overHalfRotated = { x: 103, y: 50, angle: Math.PI / 6, width: 40, length: 80 }
+
+  assert.equal(isCarAtGoal(maze, justUnderHalf), false)
+  assert.equal(isCarAtGoal(maze, exactlyHalf), true)
+  assert.equal(isCarAtGoal(maze, overHalfRotated), true)
 })
 
 test('isCarAtGoal: 벽 너머 도착 셀에 차체가 닿아도 통로가 닫혀 있으면 도착이 아니다', () => {
@@ -68,7 +87,7 @@ test('isCarAtGoal: 벽 너머 도착 셀에 차체가 닿아도 통로가 닫혀
     start: { row: 0, col: 0 },
     goal: { row: 0, col: 1 },
   })
-  const car = { x: 70, y: 50, angle: 0, width: 40, length: 80 }
+  const car = { x: 101, y: 50, angle: 0, width: 40, length: 80 }
 
   assert.equal(isCarAtGoal(maze, car), false)
 })

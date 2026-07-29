@@ -140,32 +140,32 @@ const GOLDEN_MAZES = {
 }
 
 const DRIVE_GOLDEN = {
-  // 2026-07-28 도착 판정을 "차량 중심 반경"에서 "열린 통로로 차체가 목표 셀에 진입"으로
-  // 고친 뒤, 실제로 완주하는 4개 조합만 새 종료 시점으로 다시 계측했다. 시간 초과 조합과
-  // 센서 골든값은 바뀌지 않았다.
+  // 2026-07-29 도착 판정을 "차체가 목표 셀에 닿음"에서 "차체 면적의 50% 이상이 목표 셀에
+  // 진입"으로 조정한 뒤, 실제로 완주하는 4개 조합만 새 종료 시점으로 다시 계측했다.
+  // 시간 초과 조합과 센서 골든값은 바뀌지 않았다.
   practice: {
-    // 완주(finished), 1287스텝
-    'naive-forward': { elapsedMs: 21450.00000000013, distanceCells: 18.483333333333334, collisions: 0, turns: 9 },
+    // 완주(finished), 1310스텝
+    'naive-forward': { elapsedMs: 21833.333333333492, distanceCells: 18.866666666666667, collisions: 0, turns: 9 },
     // 60초 타임아웃(timeout), 3600스텝 — 좌수법이 이 미로에서 EASY 모드로는 완주하지 못함
     'left-hand': { elapsedMs: 60016.66666666366, distanceCells: 1.6444444444444442, collisions: 1, turns: 2 },
     // 60초 타임아웃(timeout), 3600스텝
     'right-hand': { elapsedMs: 60016.66666666366, distanceCells: 0.6622222222222216, collisions: 1, turns: 1 },
     // 60초 타임아웃(timeout), 3600스텝
     'right-hand-p': { elapsedMs: 60016.66666666366, distanceCells: 21.69259259259255, collisions: 3, turns: 90 },
-    // 완주(finished), 1290스텝
-    'obstacle-avoid': { elapsedMs: 21500.000000000135, distanceCells: 18.512222222222228, collisions: 0, turns: 9 },
+    // 완주(finished), 1313스텝
+    'obstacle-avoid': { elapsedMs: 21883.333333333496, distanceCells: 18.89555555555556, collisions: 0, turns: 9 },
   },
   medium: {
-    // 완주(finished), 1464스텝
-    'naive-forward': { elapsedMs: 24400.000000000346, distanceCells: 30.16666666666659, collisions: 0, turns: 21 },
+    // 완주(finished), 1478스텝
+    'naive-forward': { elapsedMs: 24633.333333333696, distanceCells: 30.55555555555548, collisions: 0, turns: 21 },
     // 60초 타임아웃(timeout), 3600스텝
     'left-hand': { elapsedMs: 60016.66666666366, distanceCells: 64.52037037037024, collisions: 0, turns: 43 },
     // 60초 타임아웃(timeout), 3600스텝
     'right-hand': { elapsedMs: 60016.66666666366, distanceCells: 4.5814814814814815, collisions: 1, turns: 3 },
     // 60초 타임아웃(timeout), 3600스텝
     'right-hand-p': { elapsedMs: 60016.66666666366, distanceCells: 30.86666666666665, collisions: 1, turns: 77 },
-    // 완주(finished), 1464스텝
-    'obstacle-avoid': { elapsedMs: 24400.000000000346, distanceCells: 30.16666666666659, collisions: 0, turns: 21 },
+    // 완주(finished), 1478스텝
+    'obstacle-avoid': { elapsedMs: 24633.333333333696, distanceCells: 30.55555555555548, collisions: 0, turns: 21 },
   },
   large: {
     // 60초 타임아웃(timeout), 3600스텝

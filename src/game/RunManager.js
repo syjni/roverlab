@@ -19,42 +19,93 @@ export const RUN_MODE = {
 
 const DEFAULT_TIME_LIMIT_MS = 60_000
 
-function carBodyIntersectsGoalCell(maze, car) {
-  const cellSize = maze.cellSize
-  const halfCell = cellSize / 2
-  const goalX = (maze.goal.col + 0.5) * cellSize
-  const goalY = (maze.goal.row + 0.5) * cellSize
-  const dx = car.x - goalX
-  const dy = car.y - goalY
+const GOAL_OVERLAP_RATIO = 0.5
 
+function clipPolygonToBoundary(polygon, isInside, intersection) {
+  const clipped = []
+  for (let index = 0; index < polygon.length; index += 1) {
+    const current = polygon[index]
+    const previous = polygon[(index + polygon.length - 1) % polygon.length]
+    const currentInside = isInside(current)
+    const previousInside = isInside(previous)
+
+    if (currentInside !== previousInside) clipped.push(intersection(previous, current))
+    if (currentInside) clipped.push(current)
+  }
+  return clipped
+}
+
+function polygonArea(polygon) {
+  let twiceArea = 0
+  for (let index = 0; index < polygon.length; index += 1) {
+    const current = polygon[index]
+    const next = polygon[(index + 1) % polygon.length]
+    twiceArea += current.x * next.y - next.x * current.y
+  }
+  return Math.abs(twiceArea) / 2
+}
+
+function carBodyOverlapRatioWithGoalCell(maze, car) {
+  const cellSize = maze.cellSize
   const halfLength = Number.isFinite(car.length) && car.length > 0 ? car.length / 2 : 0
   const halfWidth = Number.isFinite(car.width) && car.width > 0 ? car.width / 2 : 0
-  if (halfLength === 0 || halfWidth === 0) return false
+  if (halfLength === 0 || halfWidth === 0) return 0
 
-  // 차량(회전 사각형)과 목표 셀(축 정렬 사각형)의 SAT 교차 판정.
-  // 차량 중심만 보던 이전 판정은 차체 앞부분이 목표 칸에 들어와도 중심이 멀면 놓쳤다.
   const angle = Number.isFinite(car.angle) ? car.angle : 0
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
-  const absCos = Math.abs(cos)
-  const absSin = Math.abs(sin)
+  const forward = { x: cos * halfLength, y: sin * halfLength }
+  const side = { x: -sin * halfWidth, y: cos * halfWidth }
 
-  // 월드 x/y 축
-  if (Math.abs(dx) > halfCell + halfLength * absCos + halfWidth * absSin) return false
-  if (Math.abs(dy) > halfCell + halfLength * absSin + halfWidth * absCos) return false
+  let overlapPolygon = [
+    { x: car.x + forward.x + side.x, y: car.y + forward.y + side.y },
+    { x: car.x + forward.x - side.x, y: car.y + forward.y - side.y },
+    { x: car.x - forward.x - side.x, y: car.y - forward.y - side.y },
+    { x: car.x - forward.x + side.x, y: car.y - forward.y + side.y },
+  ]
 
-  // 차량 길이/폭 축. 목표 셀의 투영 반경은 두 축 모두 halfCell*(|cos|+|sin|)이다.
-  const goalProjection = halfCell * (absCos + absSin)
-  const alongLength = Math.abs(dx * cos + dy * sin)
-  const alongWidth = Math.abs(-dx * sin + dy * cos)
-  return alongLength <= halfLength + goalProjection && alongWidth <= halfWidth + goalProjection
+  const minX = maze.goal.col * cellSize
+  const maxX = minX + cellSize
+  const minY = maze.goal.row * cellSize
+  const maxY = minY + cellSize
+  const interpolateAtX = (boundary) => (from, to) => {
+    const ratio = (boundary - from.x) / (to.x - from.x)
+    return { x: boundary, y: from.y + (to.y - from.y) * ratio }
+  }
+  const interpolateAtY = (boundary) => (from, to) => {
+    const ratio = (boundary - from.y) / (to.y - from.y)
+    return { x: from.x + (to.x - from.x) * ratio, y: boundary }
+  }
+
+  overlapPolygon = clipPolygonToBoundary(overlapPolygon, (point) => point.x >= minX, interpolateAtX(minX))
+  overlapPolygon = clipPolygonToBoundary(overlapPolygon, (point) => point.x <= maxX, interpolateAtX(maxX))
+  overlapPolygon = clipPolygonToBoundary(overlapPolygon, (point) => point.y >= minY, interpolateAtY(minY))
+  overlapPolygon = clipPolygonToBoundary(overlapPolygon, (point) => point.y <= maxY, interpolateAtY(maxY))
+
+  if (overlapPolygon.length < 3) return 0
+  return polygonArea(overlapPolygon) / (car.length * car.width)
+}
+
+function closestGoalBoundaryDirection(maze, car) {
+  const minX = maze.goal.col * maze.cellSize
+  const maxX = minX + maze.cellSize
+  const minY = maze.goal.row * maze.cellSize
+  const maxY = minY + maze.cellSize
+  const distances = [
+    { direction: 'N', distance: car.y - minY },
+    { direction: 'E', distance: maxX - car.x },
+    { direction: 'S', distance: maxY - car.y },
+    { direction: 'W', distance: car.x - minX },
+  ]
+  distances.sort((a, b) => a.distance - b.distance)
+  return distances[0].direction
 }
 
 /**
  * 차량이 목표 셀에 들어왔는지 확인한다.
- * - 차량 중심이 목표 셀 안에 있으면 즉시 도착.
- * - 중심이 인접 셀에 있을 때는 두 셀 사이 통로가 열려 있고 차체가 목표 셀과 겹쳐야 도착.
- *   이 조건이 없으면 닫힌 벽 너머 목표 칸에 차체가 닿기만 해도 완주가 되는 오판이 생긴다.
+ * - 회전된 차체와 목표 셀의 실제 겹침 면적을 계산해 차체의 50% 이상이 들어와야 도착.
+ * - 중심이 인접 셀에 있거나 막 경계를 넘었을 때는 진입한 면의 통로도 열려 있어야 한다.
+ *   이 조건이 없으면 닫힌 벽 너머 목표 칸과 차체가 겹쳐도 완주가 되는 오판이 생긴다.
  */
 export function isCarAtGoal(maze, car) {
   if (!maze || !car || !Number.isFinite(car.x) || !Number.isFinite(car.y) || !(maze.cellSize > 0)) return false
@@ -62,7 +113,11 @@ export function isCarAtGoal(maze, car) {
   const carRow = Math.floor(car.y / maze.cellSize)
   const carCol = Math.floor(car.x / maze.cellSize)
   if (!maze.inBounds(carRow, carCol)) return false
-  if (carRow === maze.goal.row && carCol === maze.goal.col) return true
+  if (carRow === maze.goal.row && carCol === maze.goal.col) {
+    const entryDirection = closestGoalBoundaryDirection(maze, car)
+    if (maze.hasWall(maze.goal.row, maze.goal.col, entryDirection)) return false
+    return carBodyOverlapRatioWithGoalCell(maze, car) >= GOAL_OVERLAP_RATIO
+  }
 
   const rowDelta = maze.goal.row - carRow
   const colDelta = maze.goal.col - carCol
@@ -74,7 +129,7 @@ export function isCarAtGoal(maze, car) {
   else if (colDelta === 1) direction = 'E'
   if (maze.hasWall(carRow, carCol, direction)) return false
 
-  return carBodyIntersectsGoalCell(maze, car)
+  return carBodyOverlapRatioWithGoalCell(maze, car) >= GOAL_OVERLAP_RATIO
 }
 
 /**

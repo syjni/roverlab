@@ -105,8 +105,8 @@ test('SimulationEngine: 도착 순간 차량·자동주행·타이머가 함께 
   engine.onStatusMessage = (message) => statusMessages.push(message)
   engine.startRun(100)
 
-  // 차체 앞부분이 열린 통로를 지나 도착 셀에 들어온 상태를 직접 만든다.
-  engine.car.x = 70
+  // 차체가 열린 통로를 지나 도착 셀에 절반 들어온 상태를 직접 만든다.
+  engine.car.x = 100
   engine.car.y = 50
   engine.car.angle = 0
   engine.car.speed = 40
