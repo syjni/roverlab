@@ -355,16 +355,22 @@ export class SimulationEngine {
       return { sensors, collided: false, wasRunning: false, justEnded: false }
     }
 
-    if (this.autopilotEnabled) {
+    // 자동주행은 "주행 시작"으로 판정이 진행 중일 때만 실제로 차를 움직인다. 판정 시작 전에
+    // autopilot 토글만 켜둔 상태로는 drive(sensor) 요청 자체를 보내지 않는다 - 그렇지 않으면
+    // 사용자 코드 내부 상태(예: 남은 회전각 누적)가 실제로 움직이지 않은 채로 앞서 나가버려서,
+    // 정작 "주행 시작"을 누른 뒤 첫 판단이 어긋난다.
+    const runIsActive = this.runManager.isRunning()
+    if (this.autopilotEnabled && runIsActive) {
       this.driveDtAccumulator += dt // 다음 drive() 호출의 sensor.dt로 넘길 실제 경과 시간을 누적
       this._requestDriveDecision(sensors) // Worker 응답은 비동기 - 도착하면 다음 프레임부터 반영됨
     }
     // 이 프레임의 입력을 "무엇으로" 결정하는지를 여기서 확정해 지표에 넘긴다.
-    // autopilot이 켜져 있으면 이 프레임의 입력은 autoInput(자동 결정 결과)이고, 아니면 수동 입력이다.
+    // autopilot이 켜져 있고 판정이 진행 중이면 이 프레임의 입력은 autoInput(자동 결정 결과)이고,
+    // 아니면(꺼져 있거나 아직 "주행 시작" 전) 수동 입력이다.
     // _requestDriveDecision의 오류/무한루프 방어(stopAutopilot)는 비동기 콜백에서 일어나므로 이
     // 동기 tick 안에서 autopilotEnabled가 바뀌지 않지만, "처리 후 상태"가 아니라 "입력을 만든
     // 시점의 소스"를 기록해야 안전하므로 여기서 지역 변수로 못 박는다.
-    const usingAutopilot = this.autopilotEnabled
+    const usingAutopilot = this.autopilotEnabled && runIsActive
     const input = usingAutopilot
       ? this.autoInput
       : toManualInput(manualKeyboardState ?? NO_INPUT, car.turnSpeed, MANUAL_TURN_SPEED)

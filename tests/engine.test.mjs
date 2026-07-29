@@ -149,6 +149,7 @@ test('SimulationEngine: resetRun()은 주행 상태를 초기화하고 모드를
 test('SimulationEngine: autopilotEnabled 여부에 따라 자동/수동 입력이 올바르게 전환된다', () => {
   const maze = generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 })
   const engine = new SimulationEngine({ maze })
+  engine.startRun(0) // 자동주행은 "주행 시작" 이후에만 실제로 차를 움직인다.
 
   // 자동주행 중이라고 가정하고 강제로 forward 입력을 주입한다(실제로는 drive(sensor) 결과가 여기 들어간다).
   engine.autopilotEnabled = true
@@ -165,6 +166,33 @@ test('SimulationEngine: autopilotEnabled 여부에 따라 자동/수동 입력�
   )
 })
 
+test('SimulationEngine: "주행 시작"을 누르기 전에는 자동주행을 켜도 차가 움직이지 않는다 (회귀)', () => {
+  const maze = generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 })
+  const engine = new SimulationEngine({ maze })
+  const startX = engine.car.x
+  const startY = engine.car.y
+
+  // "주행 시작"을 누르지 않은 채로 자동주행만 켜고, drive(sensor)가 이미 forward 결정을 낸 것처럼
+  // autoInput을 강제로 주입한다 - 판정이 시작되지 않았으므로 이 입력은 무시되어야 한다.
+  engine.setAutopilotEnabled(true)
+  engine.autoInput = { forward: true, backward: false, left: false, right: false, steer: 0 }
+
+  let now = 0
+  for (let i = 0; i < 30; i++) {
+    now += 16
+    engine.tick(now, 1 / 60, NO_KEYS)
+  }
+
+  assert.equal(engine.car.x, startX, '주행 시작 전에는 자동주행이 켜져 있어도 차가 이동하면 안 됨')
+  assert.equal(engine.car.y, startY)
+  assert.equal(engine.car.speed, 0)
+
+  // "주행 시작"을 누르면 그 즉시 같은 autoInput이 반영되어 움직이기 시작해야 한다.
+  engine.startRun(now)
+  engine.tick(now + 16, 1 / 60, NO_KEYS)
+  assert.ok(engine.car.speed > 0, '주행 시작 이후에는 자동주행 입력이 즉시 반영되어야 함')
+})
+
 test('SimulationEngine: 자동주행을 켜고 코드를 로드하면 drive(sensor) 결과가 반영되어 전진한다 (FakeWorker)', async () => {
   const maze = generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 })
   const driveRunner = new DriveRunner({ workerFactory: () => new FakeWorker('normal'), runTimeoutMs: 50 })
@@ -175,6 +203,7 @@ test('SimulationEngine: 자동주행을 켜고 코드를 로드하면 drive(sens
 
   await engine.loadDriveCode('function drive(sensor) { return { forward: true }; }')
   engine.setAutopilotEnabled(true)
+  engine.startRun(0) // 자동주행은 "주행 시작" 이후에만 실제로 차를 움직인다.
 
   const startX = engine.car.x
   let now = 0
@@ -202,6 +231,7 @@ test('SimulationEngine: drive(sensor)가 무한루프면 자동주행이 꺼지�
 
   await engine.loadDriveCode('function drive(sensor) { return {}; }')
   engine.setAutopilotEnabled(true)
+  engine.startRun(0) // 자동주행은 "주행 시작" 이후에만 실제로 drive(sensor) 요청을 보낸다.
 
   engine.tick(16, 1 / 60, NO_KEYS)
   // 타임아웃(30ms) + 여유를 두고 기다린다.
