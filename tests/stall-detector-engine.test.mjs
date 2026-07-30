@@ -52,4 +52,3 @@ test('SimulationEngine: 교착 감지는 실제 자동 주행 중에만 한 번 
   assert.equal(statusMessages.filter((message) => message.startsWith('교착 감지:')).length, 2)
   assert.equal(observed.at(-1).running, true)
 })
-

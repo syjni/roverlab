@@ -82,4 +82,3 @@ for (const [mazeName, buildMaze] of Object.entries(CASES)) {
     })
   }
 }
-
