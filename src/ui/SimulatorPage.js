@@ -259,8 +259,14 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   const engine = new SimulationEngine({ maze: PRESETS[0].build() })
-  engine.onStatusMessage = (message) => {
+  function setDriveStatus(message) {
+    if (!driveStatus) return
     driveStatus.textContent = message
+    if (message.startsWith('교착 감지:')) driveStatus.dataset.status = 'stalled'
+    else driveStatus.removeAttribute('data-status')
+  }
+  engine.onStatusMessage = (message) => {
+    setDriveStatus(message)
     syncAutopilotToggle(autopilotToggle, engine)
     updateVehicleTelemetry()
   }
@@ -1247,7 +1253,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     engine.resetRun()
     if (runModeSelect) runModeSelect.value = engine.runMode
     syncAutopilotToggle(autopilotToggle, engine)
-    driveStatus.textContent = getResetDriveStatus(engine)
+    setDriveStatus(getResetDriveStatus(engine))
     updateRunUi()
     refreshTelemetry()
     refreshRunMetrics()

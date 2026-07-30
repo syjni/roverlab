@@ -627,6 +627,20 @@ h3 {
   color: #805600;
 }
 
+#drive-status[data-status='stalled'] {
+  border-left-color: #c98568;
+  background: #f2deda;
+  color: var(--text-h);
+}
+
+#drive-status {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .sensor-config-panel {
   border: 1px solid var(--border);
   border-radius: var(--r-md);

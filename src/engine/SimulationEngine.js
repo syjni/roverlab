@@ -8,6 +8,7 @@ import { validateDriveResult } from '../car/driveContract.js'
 import { DriveRunner } from '../worker/driveRunner.js'
 import { RunManager, RUN_MODE, RUN_STATUS, isCarAtGoal } from '../game/RunManager.js'
 import { RunMetrics } from '../game/RunMetrics.js'
+import { StallDetector } from '../game/stallDetector.js'
 import {
   getCarRatioById,
   DEFAULT_CAR_RATIO_ID,
@@ -77,6 +78,8 @@ export class SimulationEngine {
     // Phase 2B: 주행 성능 지표 모델. 엔진이 소유하고 tick()에서 관측값을 먹여준다.
     // 외부(UI)는 getRunSnapshot()으로만 읽고, 내부 상태를 직접 수정하지 않는다.
     this.metrics = new RunMetrics()
+    this.stallDetector = new StallDetector()
+    this._hasWarnedStall = false
     this.runMode = RUN_MODE.EASY // 개선 요구사항 1: 기본값은 이지 모드
     this.trail = []
 
@@ -159,6 +162,8 @@ export class SimulationEngine {
     // 8일차 개선 #4: 미로(cellSize)가 바뀔 때마다 통로 폭 비율에 맞춰 차폭/차체 길이를 재계산한다.
     car.setWidth(maze.cellSize * this.corridorWidthRatio)
     this.trail = [{ x, y }]
+    this.stallDetector?.reset()
+    this._hasWarnedStall = false
   }
 
   /** 미로를 교체한다(프리셋 변경/랜덤 재생성). 차량 위치와 주행 판정을 초기 상태로 되돌린다. */
@@ -425,6 +430,20 @@ export class SimulationEngine {
         })
         this._stopMotionAfterRun()
         this._emitStatus(this.runManager.result.message)
+      } else if (usingAutopilot) {
+        const stall = this.stallDetector.observe({
+          x: this.car.x,
+          y: this.car.y,
+          angle: this.car.angle,
+          cellSize: this.maze.cellSize,
+          autopilotEnabled: true,
+          running: true,
+          dtMs: dt * 1000,
+        })
+        if (stall.stalled && !this._hasWarnedStall) {
+          this._hasWarnedStall = true
+          this._emitStatus('교착 감지: 차가 같은 자리에서 반복 회전하고 있어요 — 회전 민감도와 센서 배치를 조정해 보세요.')
+        }
       }
     }
 
