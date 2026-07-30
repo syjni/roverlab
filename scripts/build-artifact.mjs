@@ -48,11 +48,16 @@ function replaceOnce(source, label, oldStr, newStr) {
   return source.slice(0, idx) + newStr + source.slice(idx + oldStr.length)
 }
 
+function replaceIfPresent(source, label, oldStr, newStr) {
+  if (!source.includes(oldStr)) return source
+  return replaceOnce(source, label, oldStr, newStr)
+}
+
 // 1) src/style.css <link> -> 전문 인라인 <style>
-html = replaceOnce(
+html = replaceIfPresent(
   html,
   'style.css <link>',
-  '<link rel="stylesheet" href="../src/style.css" />',
+  '<link rel="stylesheet" href="../src/style.css">',
   `<style>\n/* --- src/style.css 전문을 그대로 인라인 (scripts/build-artifact.mjs가 생성) --- */\n${styleCss}\n</style>`
 )
 
@@ -65,18 +70,18 @@ html = replaceOnce(
 // 문서의 favicon은 브라우저가 무시한다). 자기완결 원칙을 지키는 편이 낫고, favicon.svg는
 // 9.5KB라 base64로 심어도 2.85MB 산출물에서 무시할 수 있는 크기다.
 const faviconSvg = readFileSync(path.join(rootDir, 'public/favicon.svg'))
-html = replaceOnce(
+html = replaceIfPresent(
   html,
   'favicon <link>',
-  '<link rel="icon" type="image/svg+xml" href="../favicon.svg" />',
+  '<link rel="icon" type="image/svg+xml" href="../favicon.svg">',
   `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${faviconSvg.toString('base64')}" />`
 )
 
 // 3) brand 로고 링크 -> 배포 URL 기준 절대경로 (형제 페이지가 없어 상대경로 "../"는 죽는다)
-html = replaceOnce(html, 'brand 로고 링크', '<a class="brand" href="../">', `<a class="brand" href="${DEPLOY_URL}">`)
+html = replaceIfPresent(html, 'brand 로고 링크', '<a class="brand" href="../">', `<a class="brand" href="${DEPLOY_URL}">`)
 
 // 4) 상단 네비 "시뮬레이터" 링크 -> 배포 URL 기준 절대경로
-html = replaceOnce(
+html = replaceIfPresent(
   html,
   '"시뮬레이터" 네비 링크',
   '<a class="topnav-link" href="../">시뮬레이터</a>',
@@ -84,7 +89,7 @@ html = replaceOnce(
 )
 
 // 5) "비교" 앵커 링크 -> 배포 URL 기준 절대경로 (R5에서 추가됨, 같은 이유로 상대경로가 죽는다)
-html = replaceOnce(
+html = replaceIfPresent(
   html,
   '"비교" 앵커 링크',
   '<a class="topnav-link" href="../#compare-title">비교</a>',
