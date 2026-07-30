@@ -1287,6 +1287,7 @@
     .intro-page .button-secondary { color: var(--ink); background: var(--white); }
     .intro-page .button-dark { color: var(--white); background: var(--ink); }
     .intro-page .hero { min-height: calc(100svh - 77px); }
+    .intro-page .section-head { display: block; }
     .intro-page .hero h1,
     .intro-page .section h2,
     .intro-page .closing h2 { text-shadow: 3px 3px 0 rgba(224, 176, 255, .72); }
@@ -1327,7 +1328,8 @@
     .intro-page .mistake:nth-child(even) { transform: translateY(22px); }
     .intro-page .closing-card { border: 2px solid var(--white); box-shadow: 8px 8px 0 var(--orange); }
     .intro-page .menu-button { border: 2px solid var(--white); border-radius: 6px; color: var(--white); background: transparent; }
-    .intro-page :focus-visible { outline: var(--rl-focus-ring); outline-offset: 4px; }
+    .intro-page :focus-visible,
+    .intro-page :focus { outline: var(--rl-focus-ring); outline-offset: 4px; }
 
     @media (max-width: 900px) {
       .intro-page .site-header { position: sticky; }

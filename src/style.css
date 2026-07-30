@@ -654,6 +654,12 @@ h3 {
   color: var(--text-h);
 }
 
+#drive-status[data-status='error'] {
+  border-left-color: var(--rl-color-error);
+  background: rgba(255, 101, 79, 0.14);
+  color: #a4291f;
+}
+
 #drive-status {
   max-width: 100%;
   min-width: 0;
@@ -2719,7 +2725,13 @@ h3 {
 .simulator-page textarea:focus-visible,
 .simulator-page button:focus-visible,
 .simulator-page a:focus-visible,
-.simulator-page summary:focus-visible {
+.simulator-page summary:focus-visible,
+.simulator-page .select:focus,
+.simulator-page input:focus,
+.simulator-page textarea:focus,
+.simulator-page button:focus,
+.simulator-page a:focus,
+.simulator-page summary:focus {
   outline: 3px solid var(--color-secondary);
   outline-offset: 3px;
 }
@@ -3092,6 +3104,17 @@ h3 {
     background-size: 16px 16px;
   }
 
+  .simulator-page .tool-btn,
+  .simulator-page .sensor-config-select,
+  .simulator-page .stage-tab,
+  .simulator-page .link-btn {
+    min-height: 40px;
+  }
+
+  .simulator-page .link-btn {
+    padding-inline: 8px;
+  }
+
   .simulator-page .card,
   .simulator-page .maze-stage {
     box-shadow: var(--shadow-pixel-sm);
@@ -3111,12 +3134,32 @@ h3 {
     border-radius: 8px;
   }
 
+  .simulator-page .btn {
+    min-height: 40px;
+  }
+
+  .simulator-page .btn-lg {
+    min-height: 44px;
+  }
+
   .simulator-page .stage-head {
     border-radius: 6px 6px 0 0;
   }
 
   .simulator-page .topnav-link {
     padding-inline: 6px;
+  }
+}
+
+@media (max-width: 390px) {
+  .simulator-page .topbar-inner {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .simulator-page .topnav-link[href="#compare-title"],
+  .simulator-page .topnav-link.is-pending {
+    display: none;
   }
 }
 
