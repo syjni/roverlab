@@ -43,6 +43,158 @@ class FakeWorker {
   }
 }
 
+class DeferredDriveRunner {
+  constructor() {
+    this.calls = []
+    this.pending = []
+    this.ready = true
+  }
+  loadCode() {
+    return Promise.resolve()
+  }
+  run(sensor) {
+    this.calls.push(sensor)
+    return new Promise((resolve, reject) => this.pending.push({ resolve, reject }))
+  }
+  resolveNext(result) {
+    this.pending.shift()?.resolve(result)
+  }
+  rejectNext(error) {
+    this.pending.shift()?.reject(error)
+  }
+}
+test('SimulationEngine: 재개 후 도착한 이전 Worker 응답도 적용되지 않는다', async () => {
+  const driveRunner = new DeferredDriveRunner()
+  const engine = new SimulationEngine({
+    maze: generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 }),
+    driveRunner,
+  })
+  engine.setAutopilotEnabled(true)
+  engine.startRun(0)
+  engine.tick(16, 1 / 60, NO_KEYS)
+  engine.pauseRun(16)
+  engine.resumeRun(5_000)
+  engine.tick(5_016, 1 / 60, NO_KEYS)
+  assert.equal(driveRunner.calls.length, 2)
+
+  driveRunner.resolveNext({ forward: true })
+  await Promise.resolve()
+
+  assert.deepEqual(engine.autoInput, { forward: false, backward: false, left: false, right: false, steer: 0 })
+})
+test('SimulationEngine: 늦은 Worker 응답은 일시정지 후 적용되지 않는다', async () => {
+  const driveRunner = new DeferredDriveRunner()
+  const engine = new SimulationEngine({
+    maze: generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 }),
+    driveRunner,
+  })
+  engine.setAutopilotEnabled(true)
+  engine.startRun(0)
+  engine.tick(16, 1 / 60, NO_KEYS)
+  assert.equal(driveRunner.calls.length, 1)
+
+  engine.pauseRun(16)
+  driveRunner.resolveNext({ forward: true })
+  await Promise.resolve()
+
+  assert.deepEqual(engine.autoInput, { forward: false, backward: false, left: false, right: false, steer: 0 })
+  assert.equal(engine.runManager.status, RUN_STATUS.PAUSED)
+})
+
+test('SimulationEngine: 일시정지 중에는 새 Worker 요청이 생기지 않는다', () => {
+  const driveRunner = new DeferredDriveRunner()
+  const engine = new SimulationEngine({
+    maze: generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 }),
+    driveRunner,
+  })
+  engine.setAutopilotEnabled(true)
+  engine.startRun(0)
+  engine.tick(16, 1 / 60, NO_KEYS)
+  engine.pauseRun(16)
+
+  for (let i = 1; i <= 10; i++) engine.tick(16 + i * 100, 1 / 60, NO_KEYS)
+
+  assert.equal(driveRunner.calls.length, 1)
+})
+
+test('SimulationEngine: 재개 후 현재 센서로 새 Worker 요청을 보낸다', () => {
+  const driveRunner = new DeferredDriveRunner()
+  const engine = new SimulationEngine({
+    maze: generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 }),
+    driveRunner,
+  })
+  engine.setAutopilotEnabled(true)
+  engine.startRun(0)
+  engine.tick(16, 1 / 60, NO_KEYS)
+  const firstSensors = driveRunner.calls[0]
+  engine.pauseRun(16)
+  engine.resumeRun(5_000)
+  engine.tick(5_016, 1 / 60, NO_KEYS)
+
+  assert.equal(driveRunner.calls.length, 2)
+  assert.notEqual(driveRunner.calls[1], firstSensors)
+  assert.equal(typeof driveRunner.calls[1].front, 'number')
+})
+
+test('SimulationEngine: 자동주행 활성 상태와 불러온 코드는 pause/resume 사이에 유지된다', async () => {
+  const driveRunner = new DeferredDriveRunner()
+  const engine = new SimulationEngine({
+    maze: generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 }),
+    driveRunner,
+  })
+  await engine.loadDriveCode('function drive(sensor) { return { forward: true }; }')
+  engine.setAutopilotEnabled(true)
+  engine.startRun(0)
+  engine.pauseRun(0)
+  engine.tick(1_000, 1 / 60, NO_KEYS)
+  engine.resumeRun(1_000)
+
+  assert.equal(engine.autopilotEnabled, true)
+  assert.equal(driveRunner.ready, true)
+})
+test('SimulationEngine: 일시정지 중에는 여러 tick 후에도 위치·각도·trail이 변하지 않는다', () => {
+  const maze = generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 })
+  const engine = new SimulationEngine({ maze })
+  engine.startRun(0)
+  engine.tick(16, 1 / 60, FORWARD)
+
+  const before = { x: engine.car.x, y: engine.car.y, angle: engine.car.angle }
+  const trailBefore = engine.trail.map((point) => ({ ...point }))
+  assert.equal(engine.pauseRun(16), true)
+  assert.equal(engine.car.speed, 0)
+
+  for (let i = 1; i <= 20; i++) engine.tick(16 + i * 100, 1 / 60, FORWARD)
+
+  assert.deepEqual({ x: engine.car.x, y: engine.car.y, angle: engine.car.angle }, before)
+  assert.deepEqual(engine.trail, trailBefore)
+  assert.equal(engine.runManager.status, RUN_STATUS.PAUSED)
+})
+
+test('SimulationEngine: 일시정지 중 수동 키 입력은 차량을 움직이지 않는다', () => {
+  const engine = new SimulationEngine({ maze: generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 }) })
+  engine.startRun(0)
+  engine.pauseRun(0)
+  const before = { x: engine.car.x, y: engine.car.y, angle: engine.car.angle }
+
+  engine.tick(1_000, 1 / 60, { forward: true, backward: false, left: true, right: false })
+
+  assert.deepEqual({ x: engine.car.x, y: engine.car.y, angle: engine.car.angle }, before)
+  assert.equal(engine.car.speed, 0)
+})
+
+test('SimulationEngine: 재개 후 일시정지 직전 위치에서 정상 이동을 이어간다', () => {
+  const engine = new SimulationEngine({ maze: generateDfsMaze({ rows: 1, cols: 6, cellSize: 60, seed: 1 }) })
+  engine.startRun(0)
+  engine.tick(16, 1 / 60, FORWARD)
+  const pausedPosition = { x: engine.car.x, y: engine.car.y }
+  engine.pauseRun(16)
+  engine.tick(5_000, 1 / 60, FORWARD)
+  engine.resumeRun(5_000)
+  engine.tick(5_016, 1 / 60, FORWARD)
+
+  assert.notDeepEqual({ x: engine.car.x, y: engine.car.y }, pausedPosition)
+  assert.equal(engine.runManager.status, RUN_STATUS.RUNNING)
+})
 test('SimulationEngine: 기본값은 이지 모드이며, 충돌해도 RUNNING을 유지하고 벽은 통과하지 못한다', () => {
   const maze = createPresetMaze()
   const engine = new SimulationEngine({ maze })

@@ -47,6 +47,30 @@ class FakeWorker {
 
 const flushAsync = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+test('지표: 일시정지 중에는 거리·충돌·회전 지표가 증가하지 않는다', () => {
+  const engine = new SimulationEngine({ maze: createPresetMaze() })
+  engine.startRun(0)
+  let now = 0
+  for (let i = 0; i < 20; i++) {
+    now += 16
+    engine.tick(now, 1 / 60, TURN_RIGHT)
+  }
+  for (let i = 0; i < 30; i++) {
+    now += 16
+    engine.tick(now, 1 / 60, FORWARD)
+  }
+
+  const before = engine.getRunSnapshot()
+  assert.equal(engine.pauseRun(now), true)
+  const trailBefore = engine.trail.map((point) => ({ ...point }))
+  for (let i = 1; i <= 20; i++) engine.tick(now + i * 100, 1 / 60, FORWARD)
+  const after = engine.getRunSnapshot()
+
+  assert.equal(after.distancePx, before.distancePx)
+  assert.equal(after.collisions, before.collisions)
+  assert.equal(after.turns, before.turns)
+  assert.deepEqual(engine.trail, trailBefore)
+})
 // --- 시작과 초기 상태 ---
 
 test('지표: 엔진 생성 직후 snapshot은 idle/success null/지표 0', () => {

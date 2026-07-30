@@ -70,6 +70,17 @@
                   <!-- 라벨만 따로 둔다: updateRunUi()가 "실행 중"으로 문구를 바꿀 때 아이콘이 지워지지 않도록. -->
                   <span id="start-run-label">주행 시작</span>
                 </button>
+                <button
+                  id="pause-run-btn"
+                  class="btn btn-outline btn-lg pause-run-btn"
+                  type="button"
+                  disabled
+                  aria-label="주행 일시정지"
+                  title="주행 일시정지"
+                >
+                  <span id="pause-run-icon" class="btn-icon" aria-hidden="true">Ⅱ</span>
+                  <span id="pause-run-label" class="sr-only">주행 일시정지</span>
+                </button>
                 <button id="reset-run-btn" class="btn btn-outline" type="button">
                   <span class="btn-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4.5V10h5.5" /></svg>

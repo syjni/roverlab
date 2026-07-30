@@ -46,6 +46,7 @@ export function createSensorConfigPanel({
   let config = normalizeSensorConfig(initialConfig)
   let selectedSensor = SENSOR_NAMES[0]
   let placementEditing = false
+  let runLocked = false
   const controls = new Map()
   const doc = container?.ownerDocument ?? globalThis.document
 
@@ -59,9 +60,9 @@ export function createSensorConfigPanel({
       if (!control) continue
       const entry = config[name]
       control.enabled.checked = entry.enabled
-      control.enabled.disabled = placementEditing || name === ALWAYS_ENABLED_SENSOR
+      control.enabled.disabled = runLocked || placementEditing || name === ALWAYS_ENABLED_SENSOR
       control.angle.value = String(entry.angle)
-      control.angle.disabled = placementEditing
+      control.angle.disabled = runLocked || placementEditing
       control.angleOutput.textContent = `${entry.angle}°`
       control.offset.textContent = `앞뒤 ${formatOffset(entry.offsetX)} · 좌우 ${formatOffset(entry.offsetY)}`
       control.row.dataset.selected = String(name === selectedSensor)
@@ -92,9 +93,15 @@ export function createSensorConfigPanel({
     if (emit) onSelect(name)
   }
 
+  function setRunLocked(locked) {
+    runLocked = Boolean(locked)
+    if (resetButton) resetButton.disabled = runLocked || placementEditing
+    renderState()
+  }
+
   function setPlacementEditing(editing) {
     placementEditing = Boolean(editing)
-    if (resetButton) resetButton.disabled = placementEditing
+    if (resetButton) resetButton.disabled = runLocked || placementEditing
     renderState()
   }
 
@@ -166,6 +173,7 @@ export function createSensorConfigPanel({
     selectSensor,
     getSelectedSensor: () => selectedSensor,
     setPlacementEditing,
+    setRunLocked,
   }
 }
 

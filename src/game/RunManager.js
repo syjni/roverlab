@@ -1,6 +1,7 @@
 export const RUN_STATUS = {
   IDLE: 'idle',
   RUNNING: 'running',
+  PAUSED: 'paused',
   FINISHED: 'finished',
   CRASHED: 'crashed',
   TIMEOUT: 'timeout',
@@ -155,6 +156,9 @@ export class RunManager {
     this.timeLimitMs = timeLimitMs
     this.status = RUN_STATUS.IDLE
     this.startedAt = null
+    this.pausedAt = null
+    this.resumedAt = null
+    this.pausedDurationMs = 0
     this.elapsedMs = 0
     this.result = null
   }
@@ -162,12 +166,42 @@ export class RunManager {
   start(now) {
     this.status = RUN_STATUS.RUNNING
     this.startedAt = now
+    this.pausedAt = null
+    this.resumedAt = null
+    this.pausedDurationMs = 0
     this.elapsedMs = 0
     this.result = null
   }
 
   isRunning() {
     return this.status === RUN_STATUS.RUNNING
+  }
+
+  isActive() {
+    return this.status === RUN_STATUS.RUNNING || this.status === RUN_STATUS.PAUSED
+  }
+
+  pause(now) {
+    if (!this.isRunning()) return false
+
+    this.elapsedMs = this._getElapsedMs(now)
+    this.status = RUN_STATUS.PAUSED
+    this.pausedAt = now
+    return true
+  }
+
+  resume(now) {
+    if (this.status !== RUN_STATUS.PAUSED) return false
+
+    this.pausedDurationMs += now - this.pausedAt
+    this.status = RUN_STATUS.RUNNING
+    this.resumedAt = now
+    this.pausedAt = null
+    return true
+  }
+
+  _getElapsedMs(now) {
+    return now - this.startedAt - this.pausedDurationMs
   }
 
   /**
@@ -180,7 +214,7 @@ export class RunManager {
   update({ now, collided, reachedGoal, mode = RUN_MODE.HARD }) {
     if (!this.isRunning()) return false
 
-    this.elapsedMs = now - this.startedAt
+    this.elapsedMs = this._getElapsedMs(now)
 
     if (reachedGoal) {
       this._finish(RUN_STATUS.FINISHED, `주행 완료! ${(this.elapsedMs / 1000).toFixed(2)}초`)
@@ -205,6 +239,9 @@ export class RunManager {
   reset() {
     this.status = RUN_STATUS.IDLE
     this.startedAt = null
+    this.pausedAt = null
+    this.resumedAt = null
+    this.pausedDurationMs = 0
     this.elapsedMs = 0
     this.result = null
   }

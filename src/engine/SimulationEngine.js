@@ -96,6 +96,7 @@ export class SimulationEngine {
     this._hasWarnedDisabledSensor = false
     this.autopilotEnabled = false
     this.awaitingDriveResult = false
+    this.driveRequestId = 0
     this.autoInput = NO_INPUT
     // 자동 주행 시 drive() 호출은 Worker 응답을 기다리느라 매 프레임 일어나지 않는다.
     // 그래서 "직전 결정 이후 실제로 흐른 시간"을 누적해두었다가 다음 drive() 호출의 sensor.dt로 넘긴다.
@@ -230,6 +231,22 @@ export class SimulationEngine {
     })
   }
 
+  pauseRun(now) {
+    const paused = this.runManager.pause(now)
+    if (paused) this._stopMotionDuringPause()
+    return paused
+  }
+
+  resumeRun(now) {
+    const resumed = this.runManager.resume(now)
+    if (resumed) {
+      this.driveRequestId += 1
+      this.awaitingDriveResult = false
+      this.autoInput = NO_INPUT
+      this.driveDtAccumulator = 0
+    }
+    return resumed
+  }
   resetRun() {
     this._resetCarToMazeStart()
     this.runManager.reset()
@@ -262,6 +279,13 @@ export class SimulationEngine {
    * 주행이 끝나지 않은 것으로 보게 된다. 결과 메시지는 호출부에서 따로 내보내므로 여기서는
    * 상태 메시지를 덮어쓰지 않는다.
    */
+  _stopMotionDuringPause() {
+    this.driveRequestId += 1
+    this.awaitingDriveResult = false
+    this.autoInput = NO_INPUT
+    this.driveDtAccumulator = 0
+    this.car.stop()
+  }
   _stopMotionAfterRun() {
     this.autopilotEnabled = false
     this.autoInput = NO_INPUT
@@ -270,6 +294,8 @@ export class SimulationEngine {
   }
 
   setAutopilotEnabled(enabled) {
+    this.driveRequestId += 1
+    this.awaitingDriveResult = false
     this.autopilotEnabled = enabled
     this.autoInput = NO_INPUT
     this.driveDtAccumulator = 0
@@ -298,8 +324,9 @@ export class SimulationEngine {
   }
 
   _requestDriveDecision(sensors) {
-    if (this.awaitingDriveResult) return
+    if (this.awaitingDriveResult || !this.autopilotEnabled || !this.runManager.isRunning()) return
     this.awaitingDriveResult = true
+    const requestId = ++this.driveRequestId
 
     // 누적된 시간을 이번 결정의 dt로 넘기고 초기화한다 (최소 한 프레임 분량은 보장).
     const driveDt = this.driveDtAccumulator > 0 ? this.driveDtAccumulator : 1 / 60
@@ -320,10 +347,12 @@ export class SimulationEngine {
         turnSpeed: this.car.turnSpeed,
       })
       .then((result) => {
+        if (requestId !== this.driveRequestId || !this.autopilotEnabled || !this.runManager.isRunning()) return
         this.autoInput = validateDriveResult(result)
         if (this.autopilotEnabled) this._emitStatus('자동 주행 중')
       })
       .catch((err) => {
+        if (requestId !== this.driveRequestId || !this.autopilotEnabled || !this.runManager.isRunning()) return
         this.autoInput = NO_INPUT
         if (this.driveRunner.ready) {
           // 일시적 오류(잘못된 반환값 등): 자동 주행은 유지하되 메시지만 표시
@@ -335,7 +364,7 @@ export class SimulationEngine {
         }
       })
       .finally(() => {
-        this.awaitingDriveResult = false
+        if (requestId === this.driveRequestId) this.awaitingDriveResult = false
       })
   }
 
@@ -357,6 +386,11 @@ export class SimulationEngine {
     // 다시 움직이지 않는다. 새 주행(startRun) 또는 리셋(resetRun)이 상태를 풀어준다.
     if (TERMINAL_RUN_STATUSES.has(this.runManager.status)) {
       car.stop()
+      return { sensors, collided: false, wasRunning: false, justEnded: false }
+    }
+
+    if (this.runManager.status === RUN_STATUS.PAUSED) {
+      this._stopMotionDuringPause()
       return { sensors, collided: false, wasRunning: false, justEnded: false }
     }
 

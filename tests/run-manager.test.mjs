@@ -3,6 +3,111 @@ import assert from 'node:assert/strict'
 
 import { RunManager, RUN_STATUS, RUN_MODE, isCarAtGoal } from '../src/game/RunManager.js'
 import { Maze } from '../src/maze/Maze.js'
+test('RunManager: RUNNING에서 pause/resume하면 PAUSED를 거쳐 RUNNING으로 돌아온다', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+
+  assert.equal(runManager.isActive(), true)
+  assert.equal(runManager.pause(100), true)
+  assert.equal(runManager.status, RUN_STATUS.PAUSED)
+  assert.equal(runManager.isRunning(), false)
+  assert.equal(runManager.isActive(), true)
+  assert.equal(runManager.resume(200), true)
+  assert.equal(runManager.status, RUN_STATUS.RUNNING)
+  assert.equal(runManager.isActive(), true)
+})
+
+test('RunManager: IDLE과 종료 상태에서는 pause/resume 요청을 무시한다', () => {
+  const runManager = new RunManager()
+
+  assert.equal(runManager.pause(100), false)
+  assert.equal(runManager.resume(200), false)
+  assert.equal(runManager.status, RUN_STATUS.IDLE)
+
+  runManager.start(0)
+  runManager.update({ now: 100, collided: false, reachedGoal: true })
+  assert.equal(runManager.pause(200), false)
+  assert.equal(runManager.resume(300), false)
+  assert.equal(runManager.status, RUN_STATUS.FINISHED)
+  assert.equal(runManager.isActive(), false)
+})
+
+test('RunManager: 리셋하면 IDLE로 돌아가고 실행 상태와 결과가 초기화된다', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+  runManager.pause(100)
+
+  runManager.reset()
+
+  assert.equal(runManager.status, RUN_STATUS.IDLE)
+  assert.equal(runManager.isActive(), false)
+  assert.equal(runManager.startedAt, null)
+  assert.equal(runManager.elapsedMs, 0)
+  assert.equal(runManager.result, null)
+})
+test('RunManager: 3초 주행 → 5초 일시정지 → 2초 주행은 실제 5초로 계산된다', () => {
+  const runManager = new RunManager({ timeLimitMs: 10_000 })
+  runManager.start(0)
+
+  runManager.pause(3_000)
+  assert.equal(runManager.elapsedMs, 3_000)
+  runManager.resume(8_000)
+  runManager.update({ now: 10_000, collided: false, reachedGoal: true })
+
+  assert.equal(runManager.status, RUN_STATUS.FINISHED)
+  assert.equal(runManager.result.elapsedMs, 5_000)
+})
+
+test('RunManager: 여러 번 pause/resume해도 누적 일시정지 시간이 정확히 제외된다', () => {
+  const runManager = new RunManager({ timeLimitMs: 20_000 })
+  runManager.start(0)
+
+  runManager.pause(1_000)
+  runManager.resume(4_000)
+  runManager.update({ now: 5_000, collided: false, reachedGoal: false })
+  assert.equal(runManager.elapsedMs, 2_000)
+
+  runManager.pause(6_000)
+  runManager.resume(9_000)
+  runManager.update({ now: 10_000, collided: false, reachedGoal: false })
+  assert.equal(runManager.elapsedMs, 4_000)
+})
+
+test('RunManager: 일시정지 중에는 elapsedMs가 증가하지 않는다', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+  runManager.pause(3_000)
+
+  runManager.update({ now: 8_000, collided: false, reachedGoal: false })
+
+  assert.equal(runManager.elapsedMs, 3_000)
+  assert.equal(runManager.status, RUN_STATUS.PAUSED)
+})
+
+test('RunManager: 일시정지 시간 때문에 TIMEOUT이 조기 발생하지 않는다', () => {
+  const runManager = new RunManager({ timeLimitMs: 5_000 })
+  runManager.start(0)
+  runManager.pause(3_000)
+  runManager.resume(8_000)
+
+  assert.equal(runManager.update({ now: 9_000, collided: false, reachedGoal: false }), false)
+  assert.equal(runManager.status, RUN_STATUS.RUNNING)
+  assert.equal(runManager.elapsedMs, 4_000)
+
+  assert.equal(runManager.update({ now: 10_000, collided: false, reachedGoal: false }), true)
+  assert.equal(runManager.status, RUN_STATUS.TIMEOUT)
+  assert.equal(runManager.result.elapsedMs, 5_000)
+})
+test('RunManager: PAUSED에서는 result를 만들지 않고 주행 상태를 유지한다', () => {
+  const runManager = new RunManager()
+  runManager.start(0)
+  runManager.pause(100)
+
+  assert.equal(runManager.result, null)
+  assert.equal(runManager.update({ now: 1000, collided: true, reachedGoal: true }), false)
+  assert.equal(runManager.status, RUN_STATUS.PAUSED)
+  assert.equal(runManager.result, null)
+})
 
 /**
  * 개선 요구사항 1(이지/하드 모드) 단위 테스트.

@@ -5,7 +5,9 @@ import {
   createRunResult,
   createSessionRunHistoryStore,
   isRecordableStatus,
+  RUN_RESULT_VERSION,
 } from '../src/game/RunHistory.js'
+import { RUN_MODE, RUN_STATUS, RunManager } from '../src/game/RunManager.js'
 import {
   formatMazeDimensions,
   formatOutcome,
@@ -248,4 +250,55 @@ test('toHistoryItemView: 한 줄 요약 문자열을 만든다', () => {
   assert.equal(view.distanceText, '11.6칸')
   assert.equal(view.recordedAtText, '07.25 14:32')
   assert.equal(view.metaText, '4.23초 · 11.6칸 · 충돌 2 · 07.25 14:32')
+})
+
+test('PAUSED는 실행 기록이 아니며 pause/resume 후 종료 시 한 건만 저장된다', () => {
+  const manager = new RunManager()
+  const store = createSessionRunHistoryStore()
+  manager.start(0)
+  manager.update({ now: 3_000, collided: false, reachedGoal: false, mode: RUN_MODE.EASY })
+  assert.equal(manager.pause(3_000), true)
+  manager.update({ now: 8_000, collided: false, reachedGoal: false, mode: RUN_MODE.EASY })
+  assert.equal(manager.status, RUN_STATUS.PAUSED)
+  assert.equal(manager.result, null)
+  assert.equal(createRunResult({ snapshot: { ...snapshot(), status: RUN_STATUS.PAUSED } }), null)
+  assert.equal(store.list().length, 0)
+
+  assert.equal(manager.resume(8_000), true)
+  manager.update({ now: 10_000, collided: false, reachedGoal: true, mode: RUN_MODE.EASY })
+  const result = createRunResult({
+    snapshot: { ...snapshot(), ...manager.result, success: true },
+    id: 'paused-then-finished',
+  })
+  store.save(result)
+  assert.equal(result.status, RUN_STATUS.FINISHED)
+  assert.equal(result.elapsedMs, 5_000)
+  assert.equal(store.list().length, 1)
+  assert.equal(store.list()[0].id, 'paused-then-finished')
+})
+
+test('pause 후 저장되는 완주 기록의 elapsedMs에는 일시정지 시간이 포함되지 않는다', () => {
+  const manager = new RunManager()
+  manager.start(1_000)
+  manager.pause(4_000)
+  manager.resume(9_000)
+  manager.update({ now: 11_000, collided: false, reachedGoal: true, mode: RUN_MODE.EASY })
+  const result = createRunResult({
+    snapshot: { ...snapshot(), ...manager.result, success: true },
+  })
+  assert.equal(result.elapsedMs, 5_000)
+  assert.equal(result.version, RUN_RESULT_VERSION)
+})
+
+test('pause 후 충돌·시간초과 기록도 기존 종료 결과 형식과 버전을 유지한다', () => {
+  for (const status of [RUN_STATUS.CRASHED, RUN_STATUS.TIMEOUT]) {
+    const result = createRunResult({
+      snapshot: snapshot({ status, success: false, elapsedMs: 4_000 }),
+    })
+    assert.equal(result.status, status)
+    assert.equal(result.success, false)
+    assert.equal(result.elapsedMs, 4_000)
+    assert.equal(result.version, RUN_RESULT_VERSION)
+    assert.ok(result.metrics)
+  }
 })

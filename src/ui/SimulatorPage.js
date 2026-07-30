@@ -55,6 +55,7 @@ import {
   getSensorState,
 } from './telemetryUi.js'
 import { toRunMetricsView } from './runMetricsUi.js'
+import { bindPauseRunButton, syncPauseRunButton, syncRunConditionControls } from './pauseRunUi.js'
 import { createSensorConfigPanel } from './sensorConfigPanel.js'
 import {
   isDefaultSensorConfig,
@@ -65,6 +66,7 @@ import {
 const RUN_STATUS_LABEL = {
   [RUN_STATUS.IDLE]: '대기 중',
   [RUN_STATUS.RUNNING]: '실행 중',
+  [RUN_STATUS.PAUSED]: '일시정지',
   [RUN_STATUS.FINISHED]: '주행 완료!',
   [RUN_STATUS.CRASHED]: '충돌',
   [RUN_STATUS.TIMEOUT]: '시간 초과',
@@ -177,6 +179,9 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   // 버튼 안에 아이콘 <span>이 함께 있으므로 문구는 라벨 요소에만 쓴다(버튼 textContent를 덮으면 아이콘이 지워진다).
   const startRunLabel = document.querySelector('#start-run-label')
   const resetRunBtn = document.querySelector('#reset-run-btn')
+  const pauseRunBtn = document.querySelector('#pause-run-btn')
+  const pauseRunIcon = document.querySelector('#pause-run-icon')
+  const pauseRunLabel = document.querySelector('#pause-run-label')
   const runStatusLabel = document.querySelector('#run-status')
   const runTimerLabel = document.querySelector('#run-timer')
   const runModeSelect = document.querySelector('#run-mode-select')
@@ -750,7 +755,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   function startSensorPlacement() {
-    if (engine.runManager.isRunning()) {
+    if (engine.runManager.isActive()) {
       setSensorPlacementStatus('주행 중에는 센서 위치를 조정할 수 없습니다.')
       return
     }
@@ -858,7 +863,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     if (activeTool === 'none') return
     // 도구 버튼은 실행 중에 disabled지만, 그 사이 클릭이 들어오는 경로를 여기서도 막는다.
     // 차가 있는 칸에 벽을 세우면 매 프레임 충돌로 영구 정지하고 하드 모드는 즉시 실패한다.
-    if (engine.runManager.isRunning()) {
+    if (engine.runManager.isActive()) {
       setMazeEditStatus('주행 중에는 미로를 편집할 수 없습니다. 리셋한 뒤 편집하세요.')
       return
     }
@@ -1215,20 +1220,46 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     updateVehicleTelemetry()
   })
 
+  const runConditionControls = [
+    mazeModeSelect,
+    presetSelect,
+    sizeSelect,
+    regenerateBtn,
+    customMazeSelect,
+    renameMazeBtn,
+    deleteMazeBtn,
+    carRatioSelect,
+    carWidthSlider,
+    floorMaterialSelect,
+    motorPowerSlider,
+    turnPowerSlider,
+    dragSlider,
+    resetVehicleSettingsBtn,
+    saveMazeBtn,
+    ...(customMazeManage?.querySelectorAll('button') ?? []),
+  ].filter(Boolean)
+
   function updateRunUi() {
     runStatusLabel.textContent = RUN_STATUS_LABEL[engine.runManager.status]
     runStatusLabel.dataset.status = engine.runManager.status
     runTimerLabel.textContent = `${(engine.runManager.elapsedMs / 1000).toFixed(2)}초`
-    const isRunning = engine.runManager.isRunning()
-    startRunBtn.disabled = isRunning || sensorPlacementEditing
+    const status = engine.runManager.status
+    const isRunning = status === RUN_STATUS.RUNNING
+    const isActive = engine.runManager.isActive()
+    startRunBtn.disabled = isActive || sensorPlacementEditing
+    syncRunConditionControls(runConditionControls, status)
+    sensorConfigPanel.setRunLocked(isActive)
+    syncPauseRunButton(pauseRunBtn, pauseRunIcon, status, {
+      disabled: sensorPlacementEditing,
+      labelElement: pauseRunLabel,
+    })
     if (startRunLabel) startRunLabel.textContent = isRunning ? '실행 중' : '주행 시작'
     // 주행 판정 중에는 모드를 바꿀 수 없게 막는다 (중간 변경 방지).
-    if (runModeSelect) runModeSelect.disabled = isRunning
-    // 실행 중 편집 금지: 같은 Maze 인스턴스를 즉시 고치므로, 차가 있는 칸에 벽을 세우면
-    // 매 프레임 충돌 판정이 걸려 영구 정지하고(하드 모드는 즉시 실패) 충돌 지표도 부풀어 오른다.
-    for (const button of mazeToolButtons) button.disabled = isRunning
-    if (saveMazeBtn) saveMazeBtn.disabled = isRunning
-    if (sensorPlacementEdit) sensorPlacementEdit.disabled = isRunning
+    if (runModeSelect) runModeSelect.disabled = isActive
+    // 실행 중·일시정지 중 편집 금지: 같은 Maze 인스턴스의 판정 조건을 보존한다.
+    for (const button of mazeToolButtons) button.disabled = isActive
+    if (saveMazeBtn) saveMazeBtn.disabled = isActive
+    if (sensorPlacementEdit) sensorPlacementEdit.disabled = isActive
   }
 
   startRunBtn.addEventListener('click', () => {
@@ -1247,6 +1278,14 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     engine.startRun(performance.now())
     updateRunUi()
     refreshRunMetrics()
+  })
+
+  bindPauseRunButton(pauseRunBtn, engine, {
+    onChange: () => {
+      updateRunUi()
+      refreshTelemetry()
+      refreshRunMetrics()
+    },
   })
 
   resetRunBtn.addEventListener('click', () => {
