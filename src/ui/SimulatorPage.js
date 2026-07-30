@@ -292,6 +292,9 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     if (!driveStatus) return
     driveStatus.textContent = message
     if (message.startsWith('교착 감지:')) driveStatus.dataset.status = 'stalled'
+    else if (message.startsWith('코드 로드 실패:') || message.startsWith('drive(sensor) 오류:')) {
+      driveStatus.dataset.status = 'error'
+    }
     else driveStatus.removeAttribute('data-status')
   }
   engine.onStatusMessage = (message) => {

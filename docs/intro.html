@@ -10,34 +10,35 @@
   <title>RoverLab — 미로에서 코드를 달리다</title>
   <style>
     :root {
-      --ink: #22302a;
-      --ink-2: #2b3a33;
-      --muted: #59635c;
-      --faint: #879087;
-      --paper: #f4f5f1;
-      --paper-2: #fbfbf8;
-      --white: #ffffff;
-      --line: #dfe3dc;
-      --line-dark: rgba(34, 48, 42, .16);
-      --orange: #f28a0f;
-      --orange-dark: #bd6400;
-      --orange-soft: #fff0d9;
-      --green: #4ca33f;
-      --green-soft: #e5f2df;
-      --blue: #74bfe0;
-      --blue-soft: #e2f2f7;
-      --salmon: #ef8269;
-      --salmon-soft: #f2deda;
-      --navy: #19281f;
-      --shadow-sm: 0 8px 22px rgba(43, 58, 51, .07);
-      --shadow-md: 0 24px 70px rgba(43, 58, 51, .12);
-      --radius-sm: 12px;
-      --radius: 20px;
-      --radius-lg: 30px;
+      --ink: var(--rl-color-ink);
+      --ink-2: var(--rl-color-ink-soft);
+      --muted: var(--rl-color-text);
+      --faint: var(--rl-color-faint);
+      --paper: var(--rl-color-paper);
+      --paper-2: var(--rl-color-surface);
+      --white: var(--rl-color-surface);
+      --line: var(--rl-color-line-soft);
+      --line-dark: rgba(17, 19, 23, .28);
+      --orange: var(--rl-color-primary-soft);
+      --orange-dark: var(--rl-color-primary-strong);
+      --orange-soft: #f1e5ff;
+      --green: var(--rl-color-status-soft);
+      --green-soft: #efffd0;
+      --blue: var(--rl-color-secondary-soft);
+      --blue-soft: #e7fbff;
+      --salmon: var(--rl-color-error-soft);
+      --salmon-soft: #ffe4df;
+      --navy: var(--rl-color-ink);
+      --highlight: var(--rl-color-highlight);
+      --shadow-sm: var(--rl-shadow-pixel-soft-sm);
+      --shadow-md: var(--rl-shadow-pixel-soft-md);
+      --radius-sm: 8px;
+      --radius: 12px;
+      --radius-lg: var(--rl-radius-lg);
       --max: 1480px;
-      --sans: "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", Inter, system-ui, sans-serif;
-      --display: Manrope, "Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif;
-      --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --sans: var(--rl-font-interface);
+      --display: var(--rl-font-display);
+      --mono: var(--rl-font-mono);
     }
 
     * { box-sizing: border-box; }
@@ -1259,9 +1260,87 @@
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
       .reveal { opacity: 1; transform: none; }
     }
+    /* Soft Pixel Robotics Lab: the intro keeps its existing information architecture
+       while sharing the simulator's semantic palette and interaction language. */
+    .intro-page {
+      background-color: var(--paper);
+      background-image: linear-gradient(rgba(17, 19, 23, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(17, 19, 23, .045) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .intro-page .site-header {
+      border-bottom: 3px solid var(--ink);
+      background: var(--ink);
+      box-shadow: 0 4px 0 rgba(17, 19, 23, .18);
+      backdrop-filter: none;
+    }
+    .intro-page .brand-copy strong,
+    .intro-page .brand-copy small,
+    .intro-page .nav-links a { color: var(--white); }
+    .intro-page .brand-mark { border: 2px solid var(--white); border-radius: 6px; background: var(--orange); color: var(--ink); box-shadow: 3px 3px 0 var(--white); }
+    .intro-page .nav-links a:hover,
+    .intro-page .nav-links a:focus-visible { color: var(--ink); background: var(--blue); }
+    .intro-page .button { border-radius: 6px; border-width: 2px; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); transition: var(--rl-transition-press-soft); }
+    .intro-page .button:hover { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+    .intro-page .button-primary { color: var(--ink); background: var(--orange); }
+    .intro-page .button-primary:hover { background: #f0caff; box-shadow: 1px 1px 0 var(--ink); }
+    .intro-page .button-secondary { color: var(--ink); background: var(--white); }
+    .intro-page .button-dark { color: var(--white); background: var(--ink); }
+    .intro-page .hero { min-height: calc(100svh - 77px); }
+    .intro-page .section-head { display: block; }
+    .intro-page .hero h1,
+    .intro-page .section h2,
+    .intro-page .closing h2 { text-shadow: 3px 3px 0 rgba(224, 176, 255, .72); }
+    .intro-page .eyebrow,
+    .intro-page .section-index,
+    .intro-page .mini-kicker,
+    .intro-page .story-tag,
+    .intro-page .mistake-tag { font-family: var(--mono); letter-spacing: .08em; }
+    .intro-page .lab-window,
+    .intro-page .flow-card,
+    .intro-page .feature-card,
+    .intro-page .result-table,
+    .intro-page .mistake { border: 2px solid var(--ink); border-radius: var(--radius); box-shadow: var(--shadow-md); }
+    .intro-page .lab-window { background: var(--white); }
+    .intro-page .window-bar { border-bottom: 2px solid var(--ink); background: var(--ink); }
+    .intro-page .window-title { color: var(--white); }
+    .intro-page .window-dot { border-radius: 2px; }
+    .intro-page .mode-pill.active { border-color: var(--ink); background: var(--orange); color: var(--ink); }
+    .intro-page .run-state { border: 2px solid var(--ink); border-radius: 4px; background: var(--green-soft); color: var(--ink); }
+    .intro-page .run-state::before { background: var(--green); }
+    .intro-page .maze { border: 2px solid var(--ink); background-color: #fff; background-image: linear-gradient(rgba(17, 19, 23, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(17, 19, 23, .08) 1px, transparent 1px); background-size: 20px 20px; }
+    .intro-page .rover { background: var(--orange); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+    .intro-page .sensor-beam { background: var(--blue); opacity: .8; }
+    .intro-page .telemetry { border: 2px solid var(--ink); background: var(--ink); box-shadow: 4px 4px 0 var(--orange); }
+    .intro-page .sensor { border-color: rgba(255,255,255,.2); }
+    .intro-page .sensor-reading em { border-radius: 4px; border: 1px solid currentColor; }
+    .intro-page .plot-nav { border-block: 2px solid var(--ink); background: var(--white); }
+    .intro-page .plot-list a { border-right: 2px solid var(--ink); }
+    .intro-page .plot-list span { color: var(--orange-dark); }
+    .intro-page .origin,
+    .intro-page .feedback,
+    .intro-page .closing { background: var(--ink); color: var(--white); }
+    .intro-page .flow-card::before { background: var(--orange); }
+    .intro-page .flow-icon { border: 2px solid var(--ink); border-radius: 6px; background: var(--blue); box-shadow: 2px 2px 0 var(--ink); }
+    .intro-page .feature-card.code-card { border-color: var(--ink); background: var(--ink); box-shadow: 6px 6px 0 var(--highlight, #ff3bbf); }
+    .intro-page .code-window { border: 2px solid var(--white); }
+    .intro-page .condition-alert { border: 2px solid var(--ink); background: var(--salmon-soft); color: var(--ink); }
+    .intro-page .mistake:nth-child(even) { transform: translateY(22px); }
+    .intro-page .closing-card { border: 2px solid var(--white); box-shadow: 8px 8px 0 var(--orange); }
+    .intro-page .menu-button { border: 2px solid var(--white); border-radius: 6px; color: var(--white); background: transparent; }
+    .intro-page :focus-visible,
+    .intro-page :focus { outline: var(--rl-focus-ring); outline-offset: 4px; }
+
+    @media (max-width: 900px) {
+      .intro-page .site-header { position: sticky; }
+      .intro-page .plot-list a { border-right: 0; border-bottom: 2px solid var(--ink); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .intro-page .button:hover { transform: none; }
+    }
   </style>
 </head>
-<body>
+<body class="intro-page">
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 
   <header class="site-header" id="site-header">
