@@ -37,7 +37,7 @@
       --radius-lg: var(--rl-radius-lg);
       --max: 1480px;
       --sans: var(--rl-font-interface);
-      --display: var(--rl-font-display);
+      --display: var(--rl-font-display-ko);
       --mono: var(--rl-font-mono);
     }
 
@@ -1330,6 +1330,287 @@
     .intro-page .menu-button { border: 2px solid var(--white); border-radius: 6px; color: var(--white); background: transparent; }
     .intro-page :focus-visible,
     .intro-page :focus { outline: var(--rl-focus-ring); outline-offset: 4px; }
+
+    /* RoverLab Dream: square pixel geometry, neon section rhythm, explicit dark contrast. */
+    .intro-page {
+      --ink: #0a0a0a;
+      --ink-2: #242424;
+      --muted: #4a4a4a;
+      --faint: #737373;
+      --paper: #f7f7f5;
+      --paper-2: #ffffff;
+      --white: #ffffff;
+      --line: #cfcfcf;
+      --line-dark: rgba(10, 10, 10, .28);
+      --orange: #d0a0ff;
+      --orange-dark: #6e438e;
+      --orange-soft: #ead4ff;
+      --green: #d0ff00;
+      --green-soft: #eaff93;
+      --blue: #a0e0ff;
+      --blue-soft: #d8f3ff;
+      --salmon: #ff654f;
+      --salmon-soft: #ffe1dc;
+      --navy: #0a0a0a;
+      --highlight: #ff3bbf;
+      --shadow-sm: 4px 4px 0 #0a0a0a;
+      --shadow-md: 7px 7px 0 #0a0a0a;
+      --radius-sm: 0;
+      --radius: 0;
+      --radius-lg: 0;
+      background-color: var(--paper);
+      background-image:
+        repeating-linear-gradient(0deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px);
+      background-size: auto;
+    }
+
+    .intro-page .hero {
+      border-bottom: 3px solid var(--ink);
+      background:
+        linear-gradient(
+          90deg,
+          rgba(10, 10, 10, .055) 0 24%,
+          rgba(208, 160, 255, .18) 24% 50%,
+          rgba(160, 224, 255, .18) 50% 76%,
+          rgba(208, 255, 0, .16) 76% 100%
+        ),
+        var(--paper);
+    }
+
+    .intro-page .hero h1,
+    .intro-page .section h2,
+    .intro-page .closing h2 {
+      font-family: var(--display);
+      font-weight: 800;
+      letter-spacing: -.055em;
+      text-shadow: none;
+    }
+
+    .intro-page .hero h1 span {
+      color: #69418c;
+    }
+
+    .intro-page .hero h1 span::after {
+      height: 6px;
+      border-radius: 0;
+      background: var(--highlight);
+      opacity: 1;
+    }
+
+    .intro-page .brand-mark,
+    .intro-page .nav-links a,
+    .intro-page .button,
+    .intro-page .menu-button,
+    .intro-page .lab-window,
+    .intro-page .mode-pill,
+    .intro-page .run-state,
+    .intro-page .maze,
+    .intro-page .rover,
+    .intro-page .key,
+    .intro-page .telemetry,
+    .intro-page .sensor,
+    .intro-page .sensor-icon,
+    .intro-page .sensor-reading em,
+    .intro-page .story-card,
+    .intro-page .story-tag,
+    .intro-page .flow-card,
+    .intro-page .flow-icon,
+    .intro-page .feature-card,
+    .intro-page .code-window,
+    .intro-page .sensor-chips span,
+    .intro-page .bar,
+    .intro-page .bar::after,
+    .intro-page .result-table,
+    .intro-page .condition-alert,
+    .intro-page .mistake,
+    .intro-page .mistake-tag,
+    .intro-page .feedback-panel,
+    .intro-page .observability-list li,
+    .intro-page .observability-list b,
+    .intro-page .closing-card,
+    .intro-page .closing-card::before,
+    .intro-page .closing-card::after {
+      border-radius: 0;
+    }
+
+    .intro-page .lab-window,
+    .intro-page .flow-card,
+    .intro-page .feature-card,
+    .intro-page .result-table,
+    .intro-page .mistake {
+      border-width: 3px;
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+
+    .intro-page .maze {
+      border: 4px solid var(--ink);
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(rgba(10, 10, 10, .09) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(10, 10, 10, .09) 1px, transparent 1px);
+      background-size: calc(100% / 14) calc(100% / 14);
+      box-shadow: 6px 6px 0 var(--ink);
+    }
+
+    .intro-page .start-cell {
+      border-right: 2px solid var(--ink);
+      border-bottom: 2px solid var(--ink);
+      background:
+        linear-gradient(45deg, rgba(10, 10, 10, .12) 25%, transparent 25% 75%, rgba(10, 10, 10, .12) 75%),
+        var(--green-soft);
+      background-size: 8px 8px;
+    }
+
+    .intro-page .goal-cell {
+      border-top: 2px solid var(--ink);
+      border-left: 2px solid var(--ink);
+      background:
+        linear-gradient(45deg, rgba(255, 59, 191, .2) 25%, transparent 25% 75%, rgba(255, 59, 191, .2) 75%),
+        var(--orange-soft);
+      background-size: 8px 8px;
+    }
+
+    .intro-page .rover {
+      border-radius: 0;
+      background: var(--orange);
+      box-shadow:
+        -4px -5px 0 -2px var(--ink),
+        -4px 5px 0 -2px var(--ink),
+        4px 4px 0 rgba(10, 10, 10, .22);
+    }
+
+    .intro-page .sensor-beam {
+      height: 3px;
+      border-radius: 0;
+      background: var(--blue);
+      box-shadow: none;
+    }
+
+    .intro-page .window-dot,
+    .intro-page .run-state::before,
+    .intro-page .run-name i {
+      border-radius: 0;
+    }
+
+    .intro-page .origin,
+    .intro-page .feedback,
+    .intro-page .closing {
+      color: #ffffff;
+      background-color: var(--ink);
+      background-image:
+        linear-gradient(rgba(160, 224, 255, .08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(160, 224, 255, .08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .intro-page .origin h2,
+    .intro-page .feedback-copy h2,
+    .intro-page .closing h2 {
+      color: var(--orange);
+      text-shadow: none;
+    }
+
+    .intro-page .origin .story-card blockquote,
+    .intro-page .telemetry h2,
+    .intro-page .feature-card.code-card h3 {
+      color: #ffffff;
+    }
+
+    .intro-page .origin .section-lead,
+    .intro-page .story-card p,
+    .intro-page .feedback-copy p,
+    .intro-page .closing p {
+      color: rgba(255, 255, 255, .78);
+    }
+
+    .intro-page .origin .section-index,
+    .intro-page .feedback-copy .section-index,
+    .intro-page .closing .eyebrow {
+      color: var(--blue);
+    }
+
+    .intro-page .story-card {
+      border: 3px solid var(--blue);
+      background: rgba(255, 255, 255, .06);
+      box-shadow: 6px 6px 0 var(--blue);
+      backdrop-filter: none;
+    }
+
+    .intro-page .flow {
+      background:
+        repeating-linear-gradient(0deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        #f2e7ff;
+    }
+
+    .intro-page .features {
+      background:
+        repeating-linear-gradient(0deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        #e8f8ff;
+    }
+
+    .intro-page .results {
+      background:
+        repeating-linear-gradient(0deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        #f5ffd0;
+    }
+
+    .intro-page .mistakes {
+      background:
+        repeating-linear-gradient(0deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(10, 10, 10, .035) 0 1px, transparent 1px 4px),
+        #ffffff;
+    }
+
+    .intro-page .flow-card:nth-child(1) { box-shadow: 6px 6px 0 var(--blue); }
+    .intro-page .flow-card:nth-child(2) { box-shadow: 6px 6px 0 var(--orange); }
+    .intro-page .flow-card:nth-child(3) { box-shadow: 6px 6px 0 var(--green); }
+    .intro-page .feature-card:not(.code-card) { box-shadow: 6px 6px 0 var(--blue); }
+    .intro-page .feature-card.code-card { box-shadow: 6px 6px 0 var(--highlight); }
+    .intro-page .mistake { box-shadow: 5px 5px 0 var(--orange); }
+
+    .intro-page .feedback-panel {
+      border: 3px solid var(--blue);
+      box-shadow: 8px 8px 0 var(--blue);
+    }
+
+    .intro-page .feedback-quote {
+      color: var(--ink);
+      background: var(--orange);
+    }
+
+    .intro-page .observability-list li {
+      border: 2px solid var(--ink);
+      background: rgba(255, 255, 255, .62);
+    }
+
+    .intro-page .closing-card {
+      border: 3px solid #ffffff;
+      background:
+        linear-gradient(rgba(208, 255, 0, .09) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(208, 255, 0, .09) 1px, transparent 1px),
+        rgba(255, 255, 255, .035);
+      background-size: 24px 24px;
+      box-shadow: 8px 8px 0 var(--green);
+    }
+
+    .intro-page .closing-card::before,
+    .intro-page .closing-card::after {
+      border: 3px solid rgba(160, 224, 255, .22);
+    }
+
+    .intro-page .button-primary {
+      background: var(--orange);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .intro-page .button-secondary {
+      background: #ffffff;
+      box-shadow: 4px 4px 0 var(--blue);
+    }
 
     @media (max-width: 900px) {
       .intro-page .site-header { position: sticky; }
