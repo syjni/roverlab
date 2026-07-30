@@ -16,16 +16,67 @@
  */
 
 :root {
+  /* ---- RoverLab shared design tokens ---- */
+  --rl-color-ink: #111317;
+  --rl-color-ink-soft: #252a33;
+  --rl-color-paper: #f6f7f9;
+  --rl-color-surface: #ffffff;
+  --rl-color-primary: #b8a7ff;
+  --rl-color-primary-soft: #e0b0ff;
+  --rl-color-primary-strong: #6553d6;
+  --rl-color-secondary: #7de7ff;
+  --rl-color-secondary-soft: #b0f0ff;
+  --rl-color-highlight: #ff3bbf;
+  --rl-color-status: #c8f548;
+  --rl-color-status-soft: #8fd63f;
+  --rl-color-warning: #ffd84a;
+  --rl-color-warning-vivid: #ccff00;
+  --rl-color-error: #ff654f;
+  --rl-color-error-soft: #ff5b45;
+  --rl-color-muted: #68707c;
+  --rl-color-text: #59616d;
+  --rl-color-faint: #89919d;
+  --rl-color-line: #d8dce3;
+  --rl-color-line-soft: #dce1e8;
+
+  --rl-border-pixel-width: 2px;
+  --rl-border-pixel: var(--rl-border-pixel-width) solid var(--rl-color-ink);
+  --rl-shadow-pixel-sm: 3px 3px 0 var(--rl-color-ink);
+  --rl-shadow-pixel-md: 5px 5px 0 var(--rl-color-ink);
+  --rl-shadow-pixel-lg: 8px 8px 0 var(--rl-color-ink);
+  --rl-shadow-pixel-soft-sm: 4px 4px 0 rgba(17, 19, 23, 0.16);
+  --rl-shadow-pixel-soft-md: 7px 7px 0 rgba(17, 19, 23, 0.16);
+  --rl-focus-ring: 3px solid var(--rl-color-secondary);
+  --rl-focus-offset: 3px;
+
+  --rl-font-display: Manrope, "Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif;
+  --rl-font-interface: Pretendard, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --rl-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+
+  --rl-radius-xs: 3px;
+  --rl-radius-sm: 6px;
+  --rl-radius-md: 10px;
+  --rl-radius-lg: 16px;
+  --rl-space-1: 4px;
+  --rl-space-2: 8px;
+  --rl-space-3: 12px;
+  --rl-space-4: 16px;
+  --rl-space-5: 20px;
+  --rl-space-6: 24px;
+  --rl-transition-press: transform 90ms ease, box-shadow 90ms ease, background-color 140ms ease;
+  --rl-transition-press-soft: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+
   /* ---- 참고 이미지 포인터 팔레트 ---- */
-  --palette-sky: #b0f0ff;
-  --palette-orange: #e0b0ff;
+  --palette-sky: var(--rl-color-secondary-soft);
+  --palette-orange: var(--rl-color-primary-soft);
   --palette-blush: #ffd1eb;
-  --palette-highlight: #ff3bbf;
-  --palette-yellow: #ccff00;
-  --palette-green: #8fd63f;
+  --palette-highlight: var(--rl-color-highlight);
+  --palette-yellow: var(--rl-color-warning-vivid);
+  --palette-green: var(--rl-color-status-soft);
 
   /* ---- 표면 ---- */
-  --page-bg: #f6f7f9;
+  --page-bg: var(--rl-color-paper);
   --page-bg-2: rgba(236, 240, 245, 0.72);
   --card: rgba(255, 255, 255, 0.9);
   --tile: rgba(255, 255, 255, 0.78);
@@ -37,22 +88,22 @@
   --glass-sheen: rgba(255, 255, 255, 0.58);
 
   /* ---- 다크 네이비 (선택적 집중 표면) ---- */
-  --navy: #111317;
-  --navy-2: #252a33;
+  --navy: var(--rl-color-ink);
+  --navy-2: var(--rl-color-ink-soft);
   --navy-border: rgba(255, 255, 255, 0.14);
   --navy-text: #f5f7f3;
   --navy-muted: #c6d6de;
 
   /* ---- 텍스트 ---- */
-  --text: #59616d;
-  --text-h: #111317;
-  --text-muted: #89919d;
+  --text: var(--rl-color-text);
+  --text-h: var(--rl-color-ink);
+  --text-muted: var(--rl-color-faint);
 
   /* ---- 액센트 ---- */
   --cobalt: var(--palette-orange);
   --cobalt-hover: #c58ee5;
   --cobalt-soft: rgba(224, 176, 255, 0.18);
-  --indigo: #6553d6;
+  --indigo: var(--rl-color-primary-strong);
   --cyan: var(--palette-sky);
 
   /* ---- 상태 ---- */
@@ -109,8 +160,8 @@
   --topbar-h: 62px;
   --gutter: 18px;
 
-  --sans: 'Manrope', 'Pretendard', system-ui, 'Segoe UI', 'Malgun Gothic', Roboto, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --sans: var(--rl-font-display);
+  --mono: var(--rl-font-mono);
 
   font: 15px/1.5 var(--sans);
   color: var(--text);
@@ -2566,22 +2617,22 @@ h3 {
    ========================================================= */
 
 .simulator-page {
-  --color-ink: #111317;
-  --color-paper: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-primary: #b8a7ff;
+  --color-ink: var(--rl-color-ink);
+  --color-paper: var(--rl-color-paper);
+  --color-surface: var(--rl-color-surface);
+  --color-primary: var(--rl-color-primary);
   --color-primary-strong: #7357ff;
-  --color-secondary: #7de7ff;
+  --color-secondary: var(--rl-color-secondary);
   --color-highlight: #ff4fc3;
-  --color-status: #c8f548;
-  --color-warning: #ffd84a;
-  --color-error: #ff654f;
-  --color-muted: #68707c;
-  --color-line: #d8dce3;
-  --border-pixel: 2px solid var(--color-ink);
-  --shadow-pixel-sm: 3px 3px 0 var(--color-ink);
-  --shadow-pixel-md: 5px 5px 0 var(--color-ink);
-  --shadow-pixel-lg: 8px 8px 0 var(--color-ink);
+  --color-status: var(--rl-color-status);
+  --color-warning: var(--rl-color-warning);
+  --color-error: var(--rl-color-error);
+  --color-muted: var(--rl-color-muted);
+  --color-line: var(--rl-color-line);
+  --border-pixel: var(--rl-border-pixel);
+  --shadow-pixel-sm: var(--rl-shadow-pixel-sm);
+  --shadow-pixel-md: var(--rl-shadow-pixel-md);
+  --shadow-pixel-lg: var(--rl-shadow-pixel-lg);
   color: var(--color-ink);
   background-color: var(--color-paper);
   background-image:
@@ -2595,9 +2646,7 @@ h3 {
 .simulator-page input,
 .simulator-page select,
 .simulator-page textarea {
-  font-family:
-    Pretendard, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
+  font-family: var(--rl-font-interface);
 }
 
 .simulator-page .topbar {
@@ -2742,9 +2791,7 @@ h3 {
   background: #ffffff;
   box-shadow: var(--shadow-pixel-sm);
   transition:
-    transform 90ms ease,
-    box-shadow 90ms ease,
-    background-color 140ms ease;
+    var(--rl-transition-press);
 }
 
 .simulator-page .btn::before {
