@@ -56,6 +56,17 @@ import {
 } from './telemetryUi.js'
 import { toRunMetricsView } from './runMetricsUi.js'
 import { bindPauseRunButton, syncPauseRunButton, syncRunConditionControls } from './pauseRunUi.js'
+import {
+  captureMazeCanvas,
+  formatImageSaveFailure,
+  formatImageSaveSuccess,
+  syncImageSaveUi,
+} from './imageSaveUi.js'
+import { getDashboardCaptureRegion } from './dashboardCapture.js'
+import { captureDashboardDom } from './dashboardDomCapture.js'
+import { createImageCaptureService, normalizeImageCaptureScope } from './imageCaptureService.js'
+import { buildCaptureFilename, downloadPngBlob } from './imageDownload.js'
+import { createImageCaptureState } from './imageCaptureState.js'
 import { createSensorConfigPanel } from './sensorConfigPanel.js'
 import {
   isDefaultSensorConfig,
@@ -148,6 +159,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const vehicleControlMode = document.querySelector('#vehicle-control-mode')
 
   // Run Metrics 표시 요소 (값은 engine.getRunSnapshot()에서만 읽는다)
+  const metricElapsed = document.querySelector('#metric-elapsed')
   const metricDistance = document.querySelector('#metric-distance')
   const metricDistancePx = document.querySelector('#metric-distance-px')
   const metricCollisions = document.querySelector('#metric-collisions')
@@ -185,6 +197,18 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const runStatusLabel = document.querySelector('#run-status')
   const runTimerLabel = document.querySelector('#run-timer')
   const runModeSelect = document.querySelector('#run-mode-select')
+  const imageSaveBtn = document.querySelector('#image-save-btn')
+  const imageSaveScope = document.querySelector('#image-save-scope')
+  const dashboardCaptureRegion = getDashboardCaptureRegion(document)
+  const imageCaptureService = createImageCaptureService({
+    captureMaze: () => captureMazeCanvas(canvas),
+    captureDashboard: () => captureDashboardDom(dashboardCaptureRegion),
+  })
+  const imageSaveHelp = document.querySelector('#image-save-help')
+  let latestMazeCanvasPng = null
+  const imageCaptureState = createImageCaptureState({
+    onInvalidate: () => { latestMazeCanvasPng = null },
+  })
 
   // 상단 바 / 캔버스 헤더의 "지금 어떤 환경인지" 표시 요소들
   const envChipLabel = document.querySelector('#env-chip-label')
@@ -650,6 +674,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    *   모양은 mazeModeHandlers[...].selection()과 같아야 한다.
    */
   function loadMaze(nextMaze, origin = null) {
+    imageCaptureState.invalidate()
     engine.loadMaze(nextMaze)
     // 새 미로는 "편집되지 않은 상태"에서 다시 시작한다(mazeId도 접두사 없이 돌아간다).
     mazeEdited = false
@@ -809,6 +834,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
    * 요약과 지표가 지금 미로와 맞지 않는 값으로 화면에 남는다.
    */
   function onMazeEdited(edit) {
+    imageCaptureState.invalidate()
     // 편집 자체가 지문을 바꾸므로 세대 번호는 따로 세지 않는다(mazeFingerprint.js 참고).
     mazeEdited = true
 
@@ -1244,6 +1270,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     runStatusLabel.dataset.status = engine.runManager.status
     runTimerLabel.textContent = `${(engine.runManager.elapsedMs / 1000).toFixed(2)}초`
     const status = engine.runManager.status
+    imageCaptureState.sync(status)
     const isRunning = status === RUN_STATUS.RUNNING
     const isActive = engine.runManager.isActive()
     startRunBtn.disabled = isActive || sensorPlacementEditing
@@ -1254,6 +1281,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       labelElement: pauseRunLabel,
     })
     if (startRunLabel) startRunLabel.textContent = isRunning ? '실행 중' : '주행 시작'
+    syncImageSaveUi(imageSaveBtn, status, { helpElement: imageSaveHelp })
     // 주행 판정 중에는 모드를 바꿀 수 없게 막는다 (중간 변경 방지).
     if (runModeSelect) runModeSelect.disabled = isActive
     // 실행 중·일시정지 중 편집 금지: 같은 Maze 인스턴스의 판정 조건을 보존한다.
@@ -1261,6 +1289,47 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     if (saveMazeBtn) saveMazeBtn.disabled = isActive
     if (sensorPlacementEdit) sensorPlacementEdit.disabled = isActive
   }
+
+  imageSaveBtn?.addEventListener('click', async () => {
+    if (imageSaveBtn.disabled) return
+    const scope = normalizeImageCaptureScope(imageSaveScope?.value)
+    const captureToken = imageCaptureState.begin()
+    if (!captureToken) return
+
+    syncImageSaveUi(imageSaveBtn, captureToken.status, {
+      helpElement: imageSaveHelp,
+      processing: true,
+    })
+
+    try {
+      const capturedPng = await imageCaptureService.capture(scope)
+      if (!imageCaptureState.isCurrent(captureToken)) {
+        updateRunUi()
+        return
+      }
+      latestMazeCanvasPng = capturedPng
+      const filename = buildCaptureFilename({
+        scope,
+        maze: getCurrentMazeSelection().label,
+        algorithm: getExampleById(exampleSelect.value).label,
+      })
+      downloadPngBlob(latestMazeCanvasPng, filename)
+      imageCaptureState.commit(captureToken, capturedPng)
+      syncImageSaveUi(imageSaveBtn, captureToken.status, {
+        helpElement: imageSaveHelp,
+        message: formatImageSaveSuccess(scope, filename),
+      })
+    } catch (error) {
+      if (!imageCaptureState.fail(captureToken)) {
+        updateRunUi()
+        return
+      }
+      syncImageSaveUi(imageSaveBtn, captureToken.status, {
+        helpElement: imageSaveHelp,
+        message: formatImageSaveFailure(scope, error),
+      })
+    }
+  })
 
   startRunBtn.addEventListener('click', () => {
     if (sensorPlacementEditing) {
@@ -1275,6 +1344,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       return
     }
 
+    imageCaptureState.invalidate()
     engine.startRun(performance.now())
     updateRunUi()
     refreshRunMetrics()
@@ -1289,6 +1359,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   })
 
   resetRunBtn.addEventListener('click', () => {
+    imageCaptureState.invalidate()
     engine.resetRun()
     if (runModeSelect) runModeSelect.value = engine.runMode
     syncAutopilotToggle(autopilotToggle, engine)
@@ -1527,6 +1598,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   function updateRunMetrics(snapshot) {
     const view = toRunMetricsView(snapshot)
 
+    setText(metricElapsed, view.elapsed)
     setText(metricDistance, view.distanceCells)
     setText(metricDistancePx, `${view.distancePx} px`)
     setText(metricCollisions, view.collisions)
@@ -1569,12 +1641,12 @@ export function mountSimulatorPage({ onFatalError } = {}) {
       const dt = Math.min((now - lastTime) / 1000, 0.05)
       lastTime = now
 
-      const { sensors, wasRunning } = engine.tick(now, dt, keyboard.getState())
+      const { sensors, wasRunning, justEnded } = engine.tick(now, dt, keyboard.getState())
       updateTelemetry(sensors)
       refreshRunMetrics()
 
-      if (wasRunning) {
-        updateRunUi()
+      if (!wasRunning) {
+        // Terminal UI sync happens after the final render below.
       } else {
         runTimerLabel.textContent = `${(engine.runManager.elapsedMs / 1000).toFixed(2)}초`
       }
@@ -1587,6 +1659,7 @@ export function mountSimulatorPage({ onFatalError } = {}) {
         editing: sensorPlacementEditing,
         selectedSensor: sensorConfigPanel.getSelectedSensor(),
       })
+      if (wasRunning || justEnded) updateRunUi()
     } catch (err) {
       // 렌더 루프 안에서 예상 못한 예외가 나면 조용히 멈추는 대신 사용자에게 알리고 루프를 중단한다.
       // (여기서 requestAnimationFrame을 다시 부르지 않으므로 같은 에러가 매 프레임 반복되지 않는다.)

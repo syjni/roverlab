@@ -381,6 +381,15 @@ h3 {
   background: var(--border-strong);
 }
 
+.dashboard-capture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+}
+
 .stage-column {
   display: flex;
   min-width: 0;
@@ -1491,6 +1500,48 @@ h3 {
     0 4px 10px -7px rgba(34, 48, 42, 0.28), 0 30px 62px -36px rgba(34, 48, 42, 0.54);
 }
 
+.maze-stage {
+  position: relative;
+}
+
+.image-save-controls {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 6px;
+  align-items: center;
+  max-width: min(260px, calc(100% - 40px));
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  border-radius: var(--r-md);
+  background: rgba(251, 251, 248, 0.78);
+  box-shadow: 0 10px 24px -16px rgba(34, 48, 42, 0.56);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+.image-save-scope {
+  min-width: 0;
+  height: 40px;
+}
+
+.image-save-btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  border-radius: 20px;
+  background: var(--sim-bg);
+  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(34, 48, 42, 0.045),
+    0 4px 10px -7px rgba(34, 48, 42, 0.28), 0 30px 62px -36px rgba(34, 48, 42, 0.54);
+}
+
 /* ---- 코드 패널 ---- */
 
 .stage-panel-code {
@@ -1839,6 +1890,7 @@ h3 {
   align-items: baseline;
   gap: 3px;
   min-width: 0;
+  white-space: nowrap;
 }
 
 .metric-cell-value strong {
@@ -2453,7 +2505,7 @@ h3 {
    * 들어온다"는 완료 조건을 못 채운다. order로 시각 순서만 미로를 먼저 오게 바꾼다
    * (DOM 순서는 그대로라 Tab 포커스/스크린리더 낭독 순서는 원래대로 조작 → 미로 → 관측이다).
    */
-  .stage-column {
+.stage-column {
     order: -1;
   }
 

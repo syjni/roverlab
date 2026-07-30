@@ -330,6 +330,32 @@
                   <main>
                     <canvas id="maze-canvas"></canvas>
                   </main>
+                  <div class="image-save-controls" aria-label="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5;">
+                    <label class="sr-only" for="image-save-scope">&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBC94;&#xC704;</label>
+                    <select id="image-save-scope" class="select image-save-scope">
+                      <option value="maze">&#xBBF8;&#xB85C;&#xB9CC;</option>
+                      <option value="maze-dashboard">&#xBBF8;&#xB85C; + &#xACC4;&#xAE30;&#xD310;</option>
+                      <option value="dashboard">&#xACC4;&#xAE30;&#xD310;&#xB9CC;</option>
+                    </select>
+                    <button
+                      id="image-save-btn"
+                      class="btn btn-outline image-save-btn"
+                      type="button"
+                      disabled
+                      aria-label="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBD88;&#xAC00;. &#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;."
+                      title="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBD88;&#xAC00;. &#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;."
+                      aria-describedby="image-save-help"
+                    >
+                      <span class="btn-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 3v11" />
+                          <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+                          <path d="M5 19.5h14" />
+                        </svg>
+                      </span>
+                    </button>
+                    <p id="image-save-help" class="image-save-help">&#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;.</p>
+                  </div>
                 </div>
               </div>
 
@@ -370,6 +396,12 @@
 
         <!-- ───── 우측: 관측(센서·차량) + 분석(주행 지표) ───── -->
         <aside class="telemetry-column" aria-label="관측 및 분석 패널">
+          <div
+            id="dashboard-capture"
+            class="dashboard-capture"
+            data-capture-region="dashboard"
+            aria-label="계기판 캡처 영역"
+          >
           <!--
             센서 관측은 "지금 로버가 무엇을 보고 있는지"라 캔버스와 같은 감각으로 읽히는 게 좋다.
             그래서 이 패널만 다크 네이비로 두고, 나머지 분석 카드는 밝게 유지한다.
@@ -446,6 +478,11 @@
 
             <div class="metrics-grid" aria-label="주행 성능 지표">
               <article class="metric-cell">
+                <span class="metric-cell-label">&#51452;&#54665; &#49884;&#44036;</span>
+                <span class="metric-cell-value"><strong id="metric-elapsed">0.00&#52488;</strong></span>
+                <span class="metric-cell-sub">&#51068;&#49884;&#51221;&#51648; &#51473; &#44256;&#51221;</span>
+              </article>
+              <article class="metric-cell">
                 <span class="metric-cell-label">이동 거리</span>
                 <span class="metric-cell-value"><strong id="metric-distance">0.0</strong><span class="metric-unit">칸</span></span>
                 <span class="metric-cell-sub" id="metric-distance-px">0.0 px</span>
@@ -468,7 +505,7 @@
             </div>
 
             <!-- 종료 결과 요약: finished/crashed/timeout일 때만 표시. 모달 없이 미로와 함께 본다. -->
-            <div class="metrics-summary hidden" id="metrics-summary" data-status="idle" aria-live="polite" hidden>
+            <div class="metrics-summary hidden" id="metrics-summary" data-status="idle" data-capture-exclude aria-live="polite" hidden>
               <div class="metrics-summary-headline">
                 <span class="metrics-outcome" id="metrics-outcome">결과 없음</span>
                 <span class="metrics-summary-status" id="metrics-summary-status">—</span>
@@ -482,7 +519,7 @@
                 <div><dt>모드</dt><dd id="summary-mode">—</dd></div>
                 <div><dt>미로</dt><dd id="summary-maze">—</dd></div>
               </dl>
-              <button id="add-to-compare-btn" class="btn btn-soft" type="button" disabled>
+              <button id="add-to-compare-btn" class="btn btn-soft" type="button" data-capture-exclude disabled>
                 <span class="btn-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14" /><path d="M5 12h14" /></svg>
                 </span>
@@ -490,6 +527,8 @@
               </button>
             </div>
           </section>
+
+          </div>
 
           <section class="card legend-panel" aria-labelledby="legend-title">
             <div class="panel-head"><h2 id="legend-title">캔버스 범례</h2></div>
