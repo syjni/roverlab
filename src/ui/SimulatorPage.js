@@ -129,10 +129,11 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   }
 
   const mazeStage = document.querySelector('.maze-stage')
+  const mazeViewport = document.querySelector('.maze-viewport')
   const canvasFitter = createCanvasFitter({
     canvas,
     ctx,
-    container: mazeStage,
+    container: mazeViewport,
     stage: mazeStage?.querySelector('main') ?? null,
   })
 
@@ -197,6 +198,9 @@ export function mountSimulatorPage({ onFatalError } = {}) {
   const runStatusLabel = document.querySelector('#run-status')
   const runTimerLabel = document.querySelector('#run-timer')
   const runModeSelect = document.querySelector('#run-mode-select')
+  const imageSaveDock = document.querySelector('.image-save-dock')
+  const imageSaveMenuBtn = document.querySelector('#image-save-menu-btn')
+  const imageSavePanel = document.querySelector('#image-save-panel')
   const imageSaveBtn = document.querySelector('#image-save-btn')
   const imageSaveScope = document.querySelector('#image-save-scope')
   const dashboardCaptureRegion = getDashboardCaptureRegion(document)
@@ -1292,6 +1296,37 @@ export function mountSimulatorPage({ onFatalError } = {}) {
     if (saveMazeBtn) saveMazeBtn.disabled = isActive
     if (sensorPlacementEdit) sensorPlacementEdit.disabled = isActive
   }
+
+  function setImageSavePanelOpen(open, { focusScope = false, restoreFocus = false } = {}) {
+    if (!imageSaveMenuBtn || !imageSavePanel) return
+
+    imageSavePanel.hidden = !open
+    imageSaveMenuBtn.setAttribute('aria-expanded', String(open))
+    imageSaveMenuBtn.setAttribute('aria-label', open ? '이미지 저장 옵션 닫기' : '이미지 저장 옵션 열기')
+    mazeStage?.classList.toggle('is-save-panel-open', open)
+    canvasFitter.scheduleResize()
+
+    if (focusScope && open) {
+      requestAnimationFrame(() => imageSaveScope?.focus())
+    } else if (restoreFocus && !open) {
+      imageSaveMenuBtn.focus()
+    }
+  }
+
+  imageSaveMenuBtn?.addEventListener('click', () => {
+    const open = imageSaveMenuBtn.getAttribute('aria-expanded') !== 'true'
+    setImageSavePanelOpen(open, { focusScope: open })
+  })
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || imageSavePanel?.hidden) return
+    setImageSavePanelOpen(false, { restoreFocus: true })
+  })
+
+  document.addEventListener('pointerdown', (event) => {
+    if (imageSavePanel?.hidden || imageSaveDock?.contains(event.target)) return
+    setImageSavePanelOpen(false)
+  })
 
   imageSaveBtn?.addEventListener('click', async () => {
     if (imageSaveBtn.disabled) return
