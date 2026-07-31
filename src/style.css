@@ -123,14 +123,14 @@
   --tuning-modified: #c98a3e; /* "일부 변경" - 경고보다는 옅은 주황(다른 시각 신호와 안 겹치게) */
   --tuning-modified-soft: #fbf1e2;
 
-  /* ---- 알고리즘 구분색 (절제된 파스텔) ---- */
-  --algo-a: #59635c;
-  --algo-b: #f28a0f;
-  --algo-c: #74bfe0;
-  --algo-d: #758d7e;
-  --algo-e: #4ca33f;
-  --algo-f: #c99443;
-  --algo-g: #b87572;
+  /* ---- 알고리즘 구분색 (Soft Pixel Robotics Lab) ---- */
+  --algo-a: #111317;
+  --algo-b: #b88cff;
+  --algo-c: #55d9ff;
+  --algo-d: #ff3bbf;
+  --algo-e: #c8f548;
+  --algo-f: #ffd84a;
+  --algo-g: #7357ff;
 
   /*
    * ---- 캔버스 데이터 색 (renderer.js COLORS와 반드시 같이 맞춘다) ----
@@ -3278,6 +3278,63 @@ h3 {
   letter-spacing: -.02em;
 }
 
+.simulator-page .algo-tag {
+  min-height: 30px;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 2px solid var(--color-ink);
+  border-radius: 0;
+  color: var(--color-ink);
+  background: #ffffff;
+  box-shadow: 3px 3px 0 var(--color-secondary);
+  backdrop-filter: none;
+  font-family: var(--rl-font-interface);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.simulator-page .algo-tag::before {
+  content: "ALGO";
+  padding-right: 8px;
+  border-right: 1px solid var(--color-ink);
+  color: var(--color-primary-strong);
+  font-family: var(--rl-font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  line-height: 1;
+}
+
+.simulator-page .algo-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border: 1px solid var(--color-ink);
+  border-radius: 0;
+  box-shadow: 1px 1px 0 var(--color-ink);
+}
+
+.simulator-page .maze-tag {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid #555b66;
+  color: var(--color-secondary);
+  background: #24272d;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+
+.simulator-page .stage-divider {
+  width: 2px;
+  height: 22px;
+}
+
 .simulator-page .brand-text strong {
   color: #ffffff;
 }
@@ -3310,4 +3367,19 @@ h3 {
 .simulator-page .metrics-summary[data-status="finished"] {
   background: #f3ffc2;
   box-shadow: 3px 3px 0 var(--color-status);
+}
+
+@media (max-width: 620px) {
+  .simulator-page .stage-meta {
+    gap: 8px;
+  }
+
+  .simulator-page .algo-tag {
+    max-width: 100%;
+  }
+
+  .simulator-page #algo-tag-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
