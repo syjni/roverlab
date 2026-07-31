@@ -13,6 +13,7 @@ import {
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const html = readFileSync(`${root}/index.html`, 'utf8')
+const css = readFileSync(`${root}/src/style.css`, 'utf8')
 const simulatorPage = readFileSync(`${root}/src/ui/SimulatorPage.js`, 'utf8')
 
 function fakeButton() {
@@ -78,6 +79,27 @@ test('??? ?? ??? ??? ??? ??? label ??? DOM? ??', () => {
   assert.match(match[0], /<span[^>]*aria-hidden="true"[\s\S]*?<svg/)
   assert.match(html, /<label class="sr-only" for="image-save-scope">[^<]+<\/label>/)
   assert.match(simulatorPage, /syncImageSaveUi\(imageSaveBtn, status, \{ helpElement: imageSaveHelp \}\)/)
+})
+
+test('the floppy save menu starts collapsed and controls a separate options panel', () => {
+  const trigger = html.match(/<button\s+id="image-save-menu-btn"[\s\S]*?<\/button>/)?.[0]
+  const panel = html.match(/<div\s+id="image-save-panel"[^>]*>/)?.[0]
+
+  assert.ok(trigger)
+  assert.match(trigger, /aria-expanded="false"/)
+  assert.match(trigger, /aria-controls="image-save-panel"/)
+  assert.match(trigger, /<svg[\s\S]*?<path d="M4 3h13l3 3v15H4z"/)
+  assert.ok(panel)
+  assert.match(panel, /\shidden/)
+})
+
+test('the persistent save button uses a separate dock and the canvas uses its own viewport', () => {
+  assert.match(css, /\.maze-stage\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:/)
+  assert.match(css, /\.image-save-dock\s*\{[\s\S]*?position:\s*relative;/)
+  assert.match(css, /\.image-save-controls\s*\{[\s\S]*?display:\s*grid;/)
+  assert.match(simulatorPage, /container:\s*mazeViewport/)
+  assert.match(simulatorPage, /classList\.toggle\('is-save-panel-open', open\)/)
+  assert.match(simulatorPage, /event\.key !== 'Escape'/)
 })
 
 test('??????? ????? ?? ??? updateRunUi? ?? ??? ?? ?????', () => {

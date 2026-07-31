@@ -327,34 +327,69 @@
                 data-stage-panel="canvas"
               >
                 <div class="maze-stage">
-                  <main>
-                    <canvas id="maze-canvas"></canvas>
-                  </main>
-                  <div class="image-save-controls" aria-label="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5;">
-                    <label class="sr-only" for="image-save-scope">&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBC94;&#xC704;</label>
-                    <select id="image-save-scope" class="select image-save-scope">
-                      <option value="maze">&#xBBF8;&#xB85C;&#xB9CC;</option>
-                      <option value="maze-dashboard">&#xBBF8;&#xB85C; + &#xACC4;&#xAE30;&#xD310;</option>
-                      <option value="dashboard">&#xACC4;&#xAE30;&#xD310;&#xB9CC;</option>
-                    </select>
+                  <div class="maze-viewport">
+                    <main>
+                      <canvas id="maze-canvas"></canvas>
+                    </main>
+                  </div>
+                  <div class="image-save-dock">
                     <button
-                      id="image-save-btn"
-                      class="btn btn-outline image-save-btn"
+                      id="image-save-menu-btn"
+                      class="btn image-save-menu-btn"
                       type="button"
-                      disabled
-                      aria-label="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBD88;&#xAC00;. &#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;."
-                      title="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBD88;&#xAC00;. &#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;."
-                      aria-describedby="image-save-help"
+                      aria-expanded="false"
+                      aria-haspopup="true"
+                      aria-controls="image-save-panel"
+                      aria-label="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xC635;&#xC158; &#xC5F4;&#xAE30;"
+                      title="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5;"
                     >
-                      <span class="btn-icon" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M12 3v11" />
-                          <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
-                          <path d="M5 19.5h14" />
+                      <span class="image-save-menu-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+                          <path d="M4 3h13l3 3v15H4z" />
+                          <path d="M7 3v6h9V3" />
+                          <path d="M7 14h10v7H7z" />
+                          <path d="M10 5h4" />
                         </svg>
                       </span>
                     </button>
-                    <p id="image-save-help" class="image-save-help">&#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;.</p>
+                    <div
+                      id="image-save-panel"
+                      class="image-save-controls"
+                      role="group"
+                      aria-label="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xC635;&#xC158;"
+                      hidden
+                    >
+                      <div class="image-save-panel-head">
+                        <strong>&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5;</strong>
+                        <span>PNG</span>
+                      </div>
+                      <div class="image-save-actions">
+                        <label class="sr-only" for="image-save-scope">&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBC94;&#xC704;</label>
+                        <select id="image-save-scope" class="select image-save-scope">
+                          <option value="maze">&#xBBF8;&#xB85C;&#xB9CC;</option>
+                          <option value="maze-dashboard">&#xBBF8;&#xB85C; + &#xACC4;&#xAE30;&#xD310;</option>
+                          <option value="dashboard">&#xACC4;&#xAE30;&#xD310;&#xB9CC;</option>
+                        </select>
+                        <button
+                          id="image-save-btn"
+                          class="btn btn-outline image-save-btn"
+                          type="button"
+                          disabled
+                          aria-label="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBD88;&#xAC00;. &#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;."
+                          title="&#xC774;&#xBBF8;&#xC9C0; &#xC800;&#xC7A5; &#xBD88;&#xAC00;. &#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;."
+                          aria-describedby="image-save-help"
+                        >
+                          <span class="btn-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" stroke-linejoin="miter">
+                              <path d="M12 3v11" />
+                              <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+                              <path d="M5 19.5h14" />
+                            </svg>
+                          </span>
+                        </button>
+                      </div>
+                      <p id="image-save-help" class="image-save-help">&#xC8FC;&#xD589;&#xC744; &#xC77C;&#xC2DC;&#xC815;&#xC9C0;&#xD558;&#xAC70;&#xB098; &#xC644;&#xB8CC;&#xD558;&#xBA74; &#xC774;&#xBBF8;&#xC9C0;&#xB97C; &#xC800;&#xC7A5;&#xD560; &#xC218; &#xC788;&#xC2B5;&#xB2C8;&#xB2E4;.</p>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -123,14 +123,14 @@
   --tuning-modified: #c98a3e; /* "일부 변경" - 경고보다는 옅은 주황(다른 시각 신호와 안 겹치게) */
   --tuning-modified-soft: #fbf1e2;
 
-  /* ---- 알고리즘 구분색 (절제된 파스텔) ---- */
-  --algo-a: #59635c;
-  --algo-b: #f28a0f;
-  --algo-c: #74bfe0;
-  --algo-d: #758d7e;
-  --algo-e: #4ca33f;
-  --algo-f: #c99443;
-  --algo-g: #b87572;
+  /* ---- 알고리즘 구분색 (Soft Pixel Robotics Lab) ---- */
+  --algo-a: #111317;
+  --algo-b: #b88cff;
+  --algo-c: #55d9ff;
+  --algo-d: #ff3bbf;
+  --algo-e: #c8f548;
+  --algo-f: #ffd84a;
+  --algo-g: #7357ff;
 
   /*
    * ---- 캔버스 데이터 색 (renderer.js COLORS와 반드시 같이 맞춘다) ----
@@ -1463,10 +1463,20 @@ h3 {
 }
 
 .maze-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px;
+  gap: 16px;
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.maze-viewport {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1;
   min-width: 0;
   min-height: 0;
 }
@@ -1500,32 +1510,106 @@ h3 {
     0 4px 10px -7px rgba(34, 48, 42, 0.28), 0 30px 62px -36px rgba(34, 48, 42, 0.54);
 }
 
-.maze-stage {
+.image-save-dock {
   position: relative;
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.image-save-menu-btn {
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  min-height: 52px;
+  padding: 0;
+  border: 2px solid var(--color-ink, #111317);
+  border-radius: 0;
+  color: var(--color-ink, #111317);
+  background: var(--color-primary, #b8a7ff);
+  box-shadow: 4px 4px 0 var(--color-ink, #111317);
+}
+
+.image-save-menu-btn:hover {
+  background: var(--color-primary-soft, #e0b0ff);
+}
+
+.image-save-menu-btn:active {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+.image-save-menu-btn[aria-expanded="true"] {
+  color: #ffffff;
+  background: var(--color-primary-strong, #7357ff);
+}
+
+.image-save-menu-icon,
+.image-save-menu-icon svg {
+  display: block;
+  width: 25px;
+  height: 25px;
 }
 
 .image-save-controls {
   position: absolute;
-  right: 20px;
-  bottom: 20px;
-  z-index: 2;
+  top: 62px;
+  right: 0;
+  z-index: 3;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  gap: 6px;
+  gap: 12px;
+  width: 280px;
+  max-width: calc(100vw - 48px);
+  min-width: 0;
+  padding: 12px;
+  border: 2px solid var(--color-ink, #111317);
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: 4px 4px 0 var(--color-secondary, #7de7ff);
+}
+
+.image-save-controls[hidden] {
+  display: none;
+}
+
+.image-save-panel-head,
+.image-save-actions {
+  display: grid;
   align-items: center;
-  max-width: min(260px, calc(100% - 40px));
-  padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  border-radius: var(--r-md);
-  background: rgba(251, 251, 248, 0.78);
-  box-shadow: 0 10px 24px -16px rgba(34, 48, 42, 0.56);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  gap: 8px;
+}
+
+.image-save-panel-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--color-ink, #111317);
+}
+
+.image-save-panel-head strong {
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.image-save-panel-head span {
+  padding: 3px 5px;
+  border: 1px solid var(--color-ink, #111317);
+  color: var(--color-ink, #111317);
+  background: var(--color-status, #c8f548);
+  font-family: var(--rl-font-mono, monospace);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.image-save-actions {
+  grid-template-columns: minmax(0, 1fr) 44px;
 }
 
 .image-save-scope {
   min-width: 0;
-  height: 40px;
+  height: 44px;
 }
 
 .image-save-btn {
@@ -1534,12 +1618,20 @@ h3 {
   height: 44px;
   min-height: 44px;
   padding: 0;
-  display: block;
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  border-radius: 20px;
-  background: var(--sim-bg);
-  box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(34, 48, 42, 0.045),
-    0 4px 10px -7px rgba(34, 48, 42, 0.28), 0 30px 62px -36px rgba(34, 48, 42, 0.54);
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--color-ink, #111317);
+  border-radius: 0;
+  color: var(--color-ink, #111317);
+  background: var(--color-secondary, #7de7ff);
+  box-shadow: 3px 3px 0 var(--color-ink, #111317);
+}
+
+.image-save-help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
 }
 
 /* ---- 코드 패널 ---- */
@@ -2543,6 +2635,35 @@ h3 {
     flex: 1;
   }
 
+  .maze-stage,
+  .maze-stage.is-save-panel-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .maze-viewport {
+    grid-row: 2;
+  }
+
+  .image-save-dock {
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr) 52px;
+    width: 100%;
+  }
+
+  .image-save-menu-btn {
+    grid-column: 2;
+  }
+
+  .image-save-controls {
+    position: static;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    max-width: none;
+  }
+
   .compare-table {
     overflow-x: auto;
   }
@@ -3278,6 +3399,63 @@ h3 {
   letter-spacing: -.02em;
 }
 
+.simulator-page .algo-tag {
+  min-height: 30px;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 2px solid var(--color-ink);
+  border-radius: 0;
+  color: var(--color-ink);
+  background: #ffffff;
+  box-shadow: 3px 3px 0 var(--color-secondary);
+  backdrop-filter: none;
+  font-family: var(--rl-font-interface);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.simulator-page .algo-tag::before {
+  content: "ALGO";
+  padding-right: 8px;
+  border-right: 1px solid var(--color-ink);
+  color: var(--color-primary-strong);
+  font-family: var(--rl-font-mono);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  line-height: 1;
+}
+
+.simulator-page .algo-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border: 1px solid var(--color-ink);
+  border-radius: 0;
+  box-shadow: 1px 1px 0 var(--color-ink);
+}
+
+.simulator-page .maze-tag {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid #555b66;
+  color: var(--color-secondary);
+  background: #24272d;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+
+.simulator-page .stage-divider {
+  width: 2px;
+  height: 22px;
+}
+
 .simulator-page .brand-text strong {
   color: #ffffff;
 }
@@ -3310,4 +3488,19 @@ h3 {
 .simulator-page .metrics-summary[data-status="finished"] {
   background: #f3ffc2;
   box-shadow: 3px 3px 0 var(--color-status);
+}
+
+@media (max-width: 620px) {
+  .simulator-page .stage-meta {
+    gap: 8px;
+  }
+
+  .simulator-page .algo-tag {
+    max-width: 100%;
+  }
+
+  .simulator-page #algo-tag-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
