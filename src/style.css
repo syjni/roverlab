@@ -2746,7 +2746,14 @@ h3 {
   color: #cfd3db;
 }
 
+.simulator-page .topnav {
+  align-items: center;
+}
+
 .simulator-page .topnav-link {
+  height: 44px;
+  min-height: 44px;
+  border: 2px solid transparent;
   border-radius: 4px;
   font-weight: 750;
 }
@@ -2757,9 +2764,14 @@ h3 {
 }
 
 .simulator-page .topnav-link[aria-current="page"] {
+  border-color: var(--color-ink);
   color: var(--color-ink);
   background: var(--color-primary);
   box-shadow: 3px 3px 0 var(--color-secondary);
+}
+
+.simulator-page .topnav-link[aria-current="page"]::after {
+  display: none;
 }
 
 .simulator-page .topnav-link.is-pending {
