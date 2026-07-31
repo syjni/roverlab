@@ -1217,7 +1217,12 @@ h3 {
   width: 100%;
   height: 5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(242, 138, 15, 0.26), rgba(34, 48, 42, 0.08));
+  background: linear-gradient(
+    90deg,
+    var(--rl-color-primary-strong),
+    var(--rl-color-primary) 52%,
+    rgba(17, 19, 23, 0.1)
+  );
   box-shadow: inset 0 1px 2px rgba(34, 48, 42, 0.12);
   outline: none;
   cursor: pointer;
@@ -1230,7 +1235,7 @@ h3 {
   border: 2px solid #fff;
   border-radius: 50%;
   background: var(--cobalt);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 8px rgba(88, 49, 4, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 3px 8px rgba(101, 83, 214, 0.3);
   cursor: pointer;
 }
 
@@ -1244,7 +1249,7 @@ h3 {
 }
 
 .slider-field input[type='range']:focus-visible {
-  box-shadow: 0 0 0 3px rgba(242, 138, 15, 0.2);
+  box-shadow: 0 0 0 3px rgba(101, 83, 214, 0.24);
 }
 
 /* ==========================================================================
@@ -1464,8 +1469,7 @@ h3 {
 
 .maze-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 52px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   flex: 1;
   min-width: 0;
@@ -1474,6 +1478,7 @@ h3 {
 }
 
 .maze-viewport {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1512,10 +1517,15 @@ h3 {
 
 .image-save-dock {
   position: relative;
+  z-index: 2;
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: end;
   display: grid;
   align-content: start;
   justify-items: end;
   gap: 10px;
+  width: 52px;
   min-width: 0;
 }
 

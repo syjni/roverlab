@@ -94,8 +94,9 @@ test('the floppy save menu starts collapsed and controls a separate options pane
 })
 
 test('the persistent save button uses a separate dock and the canvas uses its own viewport', () => {
-  assert.match(css, /\.maze-stage\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:/)
-  assert.match(css, /\.image-save-dock\s*\{[\s\S]*?position:\s*relative;/)
+  assert.match(css, /\.maze-stage\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  assert.match(css, /\.maze-viewport\s*\{[\s\S]*?grid-area:\s*1\s*\/\s*1;[\s\S]*?justify-content:\s*center;/)
+  assert.match(css, /\.image-save-dock\s*\{[\s\S]*?position:\s*relative;[\s\S]*?grid-area:\s*1\s*\/\s*1;[\s\S]*?justify-self:\s*end;/)
   assert.match(css, /\.image-save-controls\s*\{[\s\S]*?display:\s*grid;/)
   assert.match(simulatorPage, /container:\s*mazeViewport/)
   assert.match(simulatorPage, /classList\.toggle\('is-save-panel-open', open\)/)

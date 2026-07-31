@@ -25,3 +25,12 @@ test('모바일 내비게이션과 터치 컨트롤 보정은 breakpoint 안에 
 test('소개 페이지 섹션 헤더는 시뮬레이터의 flex 규칙을 상속하지 않는다', () => {
   assert.match(introSource, /\.intro-page \.section-head \{ display: block; \}/)
 })
+
+test('슬라이더는 이전 주황색 대신 Soft Pixel 보라색 토큰을 사용한다', () => {
+  const trackRule = styleSource.match(/\.slider-field input\[type='range'\] \{[\s\S]*?\n\}/)?.[0] ?? ''
+  const focusRule = styleSource.match(/\.slider-field input\[type='range'\]:focus-visible \{[\s\S]*?\n\}/)?.[0] ?? ''
+
+  assert.match(trackRule, /var\(--rl-color-primary-strong\)/)
+  assert.match(trackRule, /var\(--rl-color-primary\)/)
+  assert.doesNotMatch(`${trackRule}\n${focusRule}`, /242,\s*138,\s*15/)
+})
