@@ -16,15 +16,21 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const indexHtml = readFileSync(`${root}/index.html`, 'utf8')
 const introHtml = readFileSync(`${root}/docs/intro.html`, 'utf8')
+const showcaseHtml = readFileSync(`${root}/showcase.html`, 'utf8')
 const viteConfig = readFileSync(`${root}/vite.config.js`, 'utf8')
 
-test('vite.config.js는 index.html과 docs/intro.html을 모두 빌드 엔트리로 등록한다', () => {
+test('vite.config.js는 시뮬레이터와 두 소개 페이지를 모두 빌드 엔트리로 등록한다', () => {
   assert.match(viteConfig, /rollupOptions/, 'rollupOptions.input 설정 자체가 없다')
   assert.match(viteConfig, /(['"`])\.\/index\.html\1|new URL\(\s*(['"`])\.\/index\.html\2/, 'index.html이 엔트리로 없다')
   assert.match(
     viteConfig,
     /(['"`])\.\/docs\/intro\.html\1|new URL\(\s*(['"`])\.\/docs\/intro\.html\2/,
     'docs/intro.html이 엔트리로 없다 - 이 파일이 없으면 배포본에서 소개 링크가 404다',
+  )
+  assert.match(
+    viteConfig,
+    /(['"`])\.\/showcase\.html\1|new URL\(\s*(['"`])\.\/showcase\.html\2/,
+    'showcase.html이 엔트리로 없다 - 공식 소개 링크가 배포본에서 404가 된다',
   )
 })
 
@@ -38,9 +44,14 @@ test('index.html의 상단 네비게이션 <a href>는 절대경로("/"로 시�
   for (const href of navLinks) {
     assert.ok(!href.startsWith('/'), `절대경로로 남은 네비게이션 링크: "${href}"`)
   }
-  // "소개" 링크가 실제로 docs/intro.html을 가리키는지도 함께 확인한다(엔트리만 등록하고
+  // "소개" 링크가 실제로 showcase.html을 가리키는지도 함께 확인한다(엔트리만 등록하고
   // 링크 자체를 안 고치는 실수를 잡는다).
-  assert.ok(indexHtml.includes('href="./docs/intro.html"'), 'index.html에 소개 페이지로 가는 상대경로 링크가 없다')
+  assert.ok(indexHtml.includes('href="./showcase.html"'), 'index.html에 공식 소개 페이지로 가는 상대경로 링크가 없다')
+})
+
+test('showcase.html은 시뮬레이터로 돌아가는 상대경로 링크를 사용한다', () => {
+  assert.ok(showcaseHtml.includes('href="./"'), 'showcase.html에 시뮬레이터로 돌아가는 링크가 없다')
+  assert.doesNotMatch(showcaseHtml, /(?:href|src)="\/(?!\/)/)
 })
 
 test('docs/intro.html의 상단 네비게이션도 절대경로가 아니고, 시뮬레이터로 돌아가는 링크가 있다', () => {

@@ -1,0 +1,1180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta
+    name="description"
+    content="RoverLab은 센서 기반 자율주행 코드를 브라우저에서 만들고, 배우고, 탐험하는 미로 주행 실험실입니다."
+  >
+  <meta name="theme-color" content="#f6f7f9">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./src/style.css">
+  <title>RoverLab — Build, Learn, and Explore Autonomy</title>
+  <style>
+    :root {
+      --sc-ink: var(--rl-color-ink, #111317);
+      --sc-ink-soft: var(--rl-color-ink-soft, #252a33);
+      --sc-paper: var(--rl-color-paper, #f6f7f9);
+      --sc-surface: var(--rl-color-surface, #fff);
+      --sc-primary: var(--rl-color-primary, #b8a7ff);
+      --sc-primary-strong: var(--rl-color-primary-strong, #6553d6);
+      --sc-secondary: var(--rl-color-secondary, #7de7ff);
+      --sc-highlight: var(--rl-color-highlight, #ff3bbf);
+      --sc-status: var(--rl-color-status, #c8f548);
+      --sc-warning: var(--rl-color-warning, #ffd84a);
+      --sc-error: var(--rl-color-error, #ff654f);
+      --sc-muted: var(--rl-color-text, #59616d);
+      --sc-faint: var(--rl-color-faint, #89919d);
+      --sc-line: var(--rl-color-line, #d8dce3);
+      --sc-display: var(--rl-font-display, Manrope, sans-serif);
+      --sc-sans: var(--rl-font-interface, Pretendard, sans-serif);
+      --sc-mono: var(--rl-font-mono, Consolas, monospace);
+      --sc-shadow-sm: var(--rl-shadow-pixel-sm, 3px 3px 0 #111317);
+      --sc-shadow-md: var(--rl-shadow-pixel-md, 5px 5px 0 #111317);
+      --sc-shadow-lg: var(--rl-shadow-pixel-lg, 8px 8px 0 #111317);
+      --sc-max: 1240px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body.showcase-page {
+      margin: 0;
+      color: var(--sc-ink);
+      background:
+        linear-gradient(rgba(17, 19, 23, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 19, 23, .035) 1px, transparent 1px),
+        var(--sc-paper);
+      background-size: 24px 24px;
+      font-family: var(--sc-sans);
+      line-height: 1.7;
+      word-break: keep-all;
+      overflow-x: hidden;
+    }
+
+    .showcase-page a { color: inherit; text-decoration: none; }
+    .showcase-page button { color: inherit; font: inherit; }
+    .showcase-page ::selection { color: var(--sc-ink); background: var(--sc-status); }
+
+    .sc-shell {
+      width: min(calc(100% - 48px), var(--sc-max));
+      margin-inline: auto;
+    }
+
+    .sc-skip {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      z-index: 1000;
+      padding: 10px 14px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-status);
+      box-shadow: var(--sc-shadow-sm);
+      font-weight: 800;
+      transform: translateY(-170%);
+    }
+
+    .sc-skip:focus { transform: translateY(0); }
+
+    .sc-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      border-bottom: 2px solid var(--sc-ink);
+      background: rgba(246, 247, 249, .92);
+      backdrop-filter: blur(14px);
+    }
+
+    .sc-nav {
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .sc-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--sc-mono);
+      font-weight: 900;
+      letter-spacing: -.04em;
+    }
+
+    .sc-brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-primary);
+      box-shadow: 3px 3px 0 var(--sc-ink);
+      font-size: 13px;
+    }
+
+    .sc-nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      margin-left: auto;
+      color: var(--sc-muted);
+      font-family: var(--sc-mono);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+
+    .sc-nav-links a {
+      padding-block: 8px;
+      border-bottom: 2px solid transparent;
+    }
+
+    .sc-nav-links a:hover,
+    .sc-nav-links a:focus-visible {
+      color: var(--sc-ink);
+      border-color: var(--sc-highlight);
+    }
+
+    .sc-button {
+      min-height: 46px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 0 20px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-surface);
+      box-shadow: var(--sc-shadow-sm);
+      cursor: pointer;
+      font-weight: 900;
+      line-height: 1;
+      transition: transform .16s, box-shadow .16s, background .16s;
+    }
+
+    .sc-button:hover {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--sc-ink);
+    }
+
+    .sc-button:focus-visible,
+    .showcase-page a:focus-visible,
+    .showcase-page video:focus-visible {
+      outline: 3px solid var(--sc-secondary);
+      outline-offset: 4px;
+    }
+
+    .sc-button-primary { background: var(--sc-status); }
+    .showcase-page .sc-button-dark { color: #fff; background: var(--sc-ink); }
+
+    .sc-hero {
+      min-height: calc(100svh - 70px);
+      display: grid;
+      align-items: center;
+      padding: clamp(72px, 10vw, 132px) 0 92px;
+      overflow: hidden;
+    }
+
+    .sc-hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(320px, .7fr);
+      align-items: center;
+      gap: clamp(52px, 8vw, 110px);
+    }
+
+    .sc-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 20px;
+      color: var(--sc-primary-strong);
+      font-family: var(--sc-mono);
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .sc-kicker::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-status);
+      box-shadow: 2px 2px 0 var(--sc-ink);
+    }
+
+    .sc-hero h1 {
+      max-width: 850px;
+      margin: 0;
+      font-family: var(--sc-display);
+      font-size: clamp(54px, 7.5vw, 106px);
+      line-height: .92;
+      letter-spacing: -.072em;
+    }
+
+    .sc-hero h1 span {
+      display: block;
+      width: fit-content;
+      margin-top: .08em;
+      padding: .02em .12em .08em .05em;
+      color: var(--sc-ink);
+      background: var(--sc-secondary);
+      box-shadow: 7px 7px 0 var(--sc-ink);
+      transform: rotate(-1deg);
+    }
+
+    .sc-hero-lead {
+      max-width: 680px;
+      margin: 32px 0 0;
+      color: var(--sc-muted);
+      font-size: clamp(17px, 1.8vw, 21px);
+      letter-spacing: -.02em;
+    }
+
+    .sc-hero-lead strong { color: var(--sc-ink); }
+
+    .sc-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 13px;
+      margin-top: 34px;
+    }
+
+    .sc-route-card {
+      position: relative;
+      min-height: 430px;
+      border: 2px solid var(--sc-ink);
+      background:
+        linear-gradient(rgba(17, 19, 23, .07) 2px, transparent 2px),
+        linear-gradient(90deg, rgba(17, 19, 23, .07) 2px, transparent 2px),
+        #fff;
+      background-size: 42px 42px;
+      box-shadow: var(--sc-shadow-lg);
+      overflow: hidden;
+      transform: rotate(1.5deg);
+    }
+
+    .sc-maze-grid {
+      position: absolute;
+      inset: 34px;
+      z-index: 1;
+      border: 5px solid var(--sc-ink);
+      background:
+        linear-gradient(rgba(17, 19, 23, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 19, 23, .045) 1px, transparent 1px),
+        rgba(255, 255, 255, .74);
+      background-size: calc(100% / 7) calc(100% / 7);
+    }
+
+    .sc-maze-wall {
+      position: absolute;
+      left: var(--wall-left);
+      top: var(--wall-top);
+      width: var(--wall-width);
+      height: 5px;
+      background: var(--sc-ink);
+      transform: translateY(-50%);
+    }
+
+    .sc-maze-wall::after {
+      content: "";
+      position: absolute;
+      top: -5px;
+      width: 5px;
+      height: 15px;
+      background: var(--sc-ink);
+    }
+
+    .sc-maze-wall.from-left::after { right: -1px; }
+    .sc-maze-wall.from-right::after { left: -1px; }
+
+    .sc-route-dot {
+      position: absolute;
+      z-index: 2;
+      width: 8px;
+      height: 8px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-secondary);
+    }
+
+    .sc-start,
+    .sc-goal,
+    .sc-rover {
+      position: absolute;
+      z-index: 2;
+      border: 2px solid var(--sc-ink);
+      box-shadow: 3px 3px 0 var(--sc-ink);
+    }
+
+    .sc-start {
+      top: 14px;
+      left: 14px;
+      padding: 5px 7px;
+      background: var(--sc-status);
+      font-family: var(--sc-mono);
+      font-size: 9px;
+      font-weight: 900;
+    }
+
+    .sc-goal {
+      right: 14px;
+      bottom: 14px;
+      width: 40px;
+      height: 40px;
+      background:
+        linear-gradient(45deg, var(--sc-ink) 25%, transparent 25% 75%, var(--sc-ink) 75%),
+        linear-gradient(45deg, var(--sc-ink) 25%, var(--sc-warning) 25% 75%, var(--sc-ink) 75%);
+      background-position: 0 0, 8px 8px;
+      background-size: 16px 16px;
+    }
+
+    .sc-rover {
+      top: 55%;
+      left: 50%;
+      width: 62px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      background: var(--sc-primary);
+      font-family: var(--sc-mono);
+      font-size: 9px;
+      font-weight: 900;
+      transform: translate(-50%, -50%) rotate(0deg);
+    }
+
+    .sc-rover::before,
+    .sc-rover::after {
+      content: "";
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      width: 7px;
+      background: var(--sc-ink);
+    }
+
+    .sc-rover::before { left: -7px; }
+    .sc-rover::after { right: -7px; }
+
+    .sc-scroll-note {
+      position: absolute;
+      right: 18px;
+      bottom: 14px;
+      font-family: var(--sc-mono);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      writing-mode: vertical-rl;
+    }
+
+    .sc-section {
+      padding: clamp(84px, 11vw, 148px) 0;
+      border-top: 2px solid var(--sc-ink);
+    }
+
+    .sc-section-head {
+      max-width: 780px;
+      margin-bottom: 54px;
+    }
+
+    .sc-section-head h2,
+    .sc-story h2,
+    .sc-closing h2 {
+      margin: 0;
+      font-family: var(--sc-display);
+      font-size: clamp(40px, 5.4vw, 76px);
+      line-height: 1.02;
+      letter-spacing: -.06em;
+    }
+
+    .sc-section-head p,
+    .sc-story p {
+      margin: 22px 0 0;
+      color: var(--sc-muted);
+      font-size: clamp(16px, 1.5vw, 19px);
+    }
+
+    .sc-demo { background: var(--sc-primary); }
+
+    .sc-demo-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 36px;
+      margin-bottom: 32px;
+    }
+
+    .sc-demo-head h2 {
+      max-width: 780px;
+      margin: 0;
+      font-family: var(--sc-display);
+      font-size: clamp(38px, 5vw, 68px);
+      line-height: 1;
+      letter-spacing: -.055em;
+    }
+
+    .sc-demo-head p {
+      max-width: 330px;
+      margin: 0;
+      font-family: var(--sc-mono);
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1.7;
+    }
+
+    .sc-video-window {
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-ink);
+      box-shadow: 9px 9px 0 rgba(17, 19, 23, .45);
+    }
+
+    .sc-window-bar {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px;
+      border-bottom: 2px solid var(--sc-ink);
+      background: var(--sc-surface);
+    }
+
+    .sc-window-dot {
+      width: 10px;
+      height: 10px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-error);
+    }
+
+    .sc-window-dot:nth-child(2) { background: var(--sc-warning); }
+    .sc-window-dot:nth-child(3) { background: var(--sc-status); }
+
+    .sc-window-title {
+      margin-left: 8px;
+      font-family: var(--sc-mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+
+    .sc-video-window video {
+      width: 100%;
+      max-height: 78vh;
+      display: block;
+      background: #08090b;
+      object-fit: contain;
+    }
+
+    .sc-video-caption {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 14px 16px;
+      border-top: 2px solid var(--sc-ink);
+      background: var(--sc-surface);
+      font-family: var(--sc-mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+
+    .sc-story-section {
+      color: #fff;
+      background: var(--sc-ink);
+    }
+
+    .sc-story-grid {
+      display: grid;
+      grid-template-columns: .82fr 1.18fr;
+      gap: clamp(48px, 8vw, 112px);
+      align-items: start;
+    }
+
+    .sc-story .sc-kicker { color: var(--sc-secondary); }
+    .sc-story p { color: rgba(255, 255, 255, .68); }
+
+    .sc-quote {
+      margin: 0;
+      padding: clamp(28px, 4vw, 48px);
+      border: 2px solid #fff;
+      color: var(--sc-ink);
+      background: var(--sc-status);
+      box-shadow: 8px 8px 0 var(--sc-highlight);
+      font-family: var(--sc-display);
+      font-size: clamp(26px, 3.3vw, 46px);
+      font-weight: 900;
+      line-height: 1.25;
+      letter-spacing: -.045em;
+      transform: rotate(-1deg);
+    }
+
+    .sc-mission-grid,
+    .sc-feature-grid,
+    .sc-lesson-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .sc-card {
+      min-height: 230px;
+      display: flex;
+      flex-direction: column;
+      padding: 28px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-surface);
+      box-shadow: var(--sc-shadow-md);
+    }
+
+    .sc-card:nth-child(2) { background: #e9e4ff; }
+    .sc-card:nth-child(3) { background: #def9ff; }
+    .sc-card:nth-child(4) { background: #efffc2; }
+
+    .sc-card-code {
+      align-self: flex-start;
+      padding: 5px 8px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-ink);
+      color: #fff;
+      font-family: var(--sc-mono);
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .07em;
+    }
+
+    .sc-card h3 {
+      margin: auto 0 0;
+      font-family: var(--sc-display);
+      font-size: clamp(23px, 2.2vw, 32px);
+      line-height: 1.18;
+      letter-spacing: -.045em;
+    }
+
+    .sc-card p {
+      margin: 13px 0 0;
+      color: var(--sc-muted);
+      font-size: 14px;
+    }
+
+    .sc-flow {
+      background: var(--sc-secondary);
+    }
+
+    .sc-flow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+      border: 2px solid var(--sc-ink);
+      box-shadow: var(--sc-shadow-lg);
+    }
+
+    .sc-flow-card {
+      min-height: 330px;
+      display: flex;
+      flex-direction: column;
+      padding: 30px;
+      background: var(--sc-surface);
+    }
+
+    .sc-flow-card + .sc-flow-card { border-left: 2px solid var(--sc-ink); }
+    .sc-flow-card:nth-child(2) { background: #f1edff; }
+    .sc-flow-card:nth-child(3) { background: #f4ffd7; }
+
+    .sc-flow-icon {
+      width: 58px;
+      height: 58px;
+      display: grid;
+      place-items: center;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-warning);
+      box-shadow: var(--sc-shadow-sm);
+      font-family: var(--sc-mono);
+      font-weight: 900;
+    }
+
+    .sc-flow-card h3 {
+      margin: auto 0 0;
+      font-family: var(--sc-display);
+      font-size: 26px;
+      line-height: 1.2;
+      letter-spacing: -.04em;
+    }
+
+    .sc-flow-card p {
+      margin: 14px 0 0;
+      color: var(--sc-muted);
+      font-size: 14px;
+    }
+
+    .sc-feature-grid { grid-template-columns: 1.2fr .8fr .8fr; }
+    .sc-feature-grid .sc-card:first-child { grid-row: span 2; min-height: 470px; }
+    .sc-feature-grid .sc-card { min-height: 225px; }
+
+    .sc-code-block {
+      margin-top: 28px;
+      padding: 20px;
+      border: 2px solid var(--sc-ink);
+      color: #f4f5f7;
+      background: var(--sc-ink);
+      box-shadow: 4px 4px 0 var(--sc-primary);
+      font-family: var(--sc-mono);
+      font-size: 12px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
+
+    .sc-code-block .accent { color: var(--sc-status); }
+    .sc-code-block .value { color: var(--sc-secondary); }
+
+    .sc-evolution {
+      background: #f1edff;
+    }
+
+    .sc-evolution-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 30px;
+      align-items: stretch;
+    }
+
+    .sc-week {
+      padding: clamp(28px, 4vw, 44px);
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-surface);
+      box-shadow: var(--sc-shadow-md);
+    }
+
+    .sc-week:last-child { background: var(--sc-status); }
+
+    .sc-week-label {
+      display: inline-block;
+      padding: 5px 8px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-primary);
+      font-family: var(--sc-mono);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .08em;
+    }
+
+    .sc-week h3 {
+      margin: 24px 0 0;
+      font-family: var(--sc-display);
+      font-size: clamp(28px, 3vw, 42px);
+      line-height: 1.1;
+      letter-spacing: -.05em;
+    }
+
+    .sc-week ul {
+      display: grid;
+      gap: 12px;
+      margin: 24px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .sc-week li {
+      position: relative;
+      padding-left: 20px;
+      color: var(--sc-muted);
+      font-size: 14px;
+    }
+
+    .sc-week li::before {
+      content: "";
+      position: absolute;
+      top: .72em;
+      left: 0;
+      width: 8px;
+      height: 8px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-secondary);
+      transform: translateY(-50%);
+    }
+
+    .sc-evolution-arrow {
+      align-self: center;
+      font-family: var(--sc-mono);
+      font-size: 42px;
+      font-weight: 900;
+    }
+
+    .sc-change-note {
+      max-width: 920px;
+      margin: 52px auto 0;
+      padding: 26px 30px;
+      border: 2px solid var(--sc-ink);
+      background: var(--sc-warning);
+      box-shadow: var(--sc-shadow-sm);
+      font-family: var(--sc-display);
+      font-size: clamp(20px, 2.4vw, 30px);
+      font-weight: 900;
+      line-height: 1.4;
+      letter-spacing: -.03em;
+      text-align: center;
+    }
+
+    .sc-lessons { background: var(--sc-ink); color: #fff; }
+    .sc-lessons .sc-section-head p { color: rgba(255, 255, 255, .64); }
+    .sc-lessons .sc-kicker { color: var(--sc-status); }
+    .sc-lesson-grid .sc-card { min-height: 285px; color: var(--sc-ink); }
+    .sc-lesson-grid .sc-card:nth-child(1) { background: var(--sc-secondary); }
+    .sc-lesson-grid .sc-card:nth-child(2) { background: var(--sc-primary); }
+    .sc-lesson-grid .sc-card:nth-child(3) { background: var(--sc-warning); }
+    .sc-lesson-grid .sc-card:nth-child(4) { background: var(--sc-status); }
+
+    .sc-closing {
+      position: relative;
+      padding: clamp(110px, 15vw, 190px) 0;
+      border-top: 2px solid var(--sc-ink);
+      background:
+        radial-gradient(circle at 18% 30%, var(--sc-secondary) 0 8px, transparent 9px),
+        radial-gradient(circle at 82% 72%, var(--sc-highlight) 0 8px, transparent 9px),
+        var(--sc-primary);
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .sc-closing h2 {
+      max-width: 960px;
+      margin-inline: auto;
+      font-size: clamp(50px, 7.5vw, 104px);
+    }
+
+    .sc-closing p {
+      max-width: 700px;
+      margin: 28px auto 0;
+      color: var(--sc-ink-soft);
+      font-size: clamp(16px, 1.6vw, 20px);
+    }
+
+    .sc-closing .sc-actions { justify-content: center; }
+
+    .sc-footer {
+      min-height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding-block: 18px;
+      border-top: 2px solid var(--sc-ink);
+      background: var(--sc-paper);
+      font-family: var(--sc-mono);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+
+    .sc-reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity .6s ease, transform .6s ease;
+    }
+
+    .sc-reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 980px) {
+      .sc-hero { min-height: auto; }
+      .sc-hero-grid,
+      .sc-story-grid { grid-template-columns: 1fr; }
+      .sc-route-card { min-height: 360px; transform: none; }
+      .sc-feature-grid { grid-template-columns: 1fr 1fr; }
+      .sc-feature-grid .sc-card:first-child { grid-column: 1 / -1; grid-row: auto; min-height: 400px; }
+      .sc-evolution-grid { grid-template-columns: 1fr; }
+      .sc-evolution-arrow { justify-self: center; transform: rotate(90deg); }
+    }
+
+    @media (max-width: 760px) {
+      .sc-shell { width: min(calc(100% - 30px), var(--sc-max)); }
+      .sc-nav-links { display: none; }
+      .sc-nav > .sc-button { margin-left: auto; min-height: 40px; padding-inline: 13px; font-size: 12px; }
+      .sc-hero { padding-top: 72px; }
+      .sc-demo-head { align-items: start; flex-direction: column; }
+      .sc-flow-grid { grid-template-columns: 1fr; }
+      .sc-flow-card { min-height: 260px; }
+      .sc-flow-card + .sc-flow-card { border-top: 2px solid var(--sc-ink); border-left: 0; }
+      .sc-mission-grid,
+      .sc-feature-grid,
+      .sc-lesson-grid { grid-template-columns: 1fr; }
+      .sc-feature-grid .sc-card:first-child { grid-column: auto; min-height: 390px; }
+      .sc-video-caption { flex-direction: column; gap: 4px; }
+      .sc-footer { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (max-width: 520px) {
+      .sc-brand-mark { width: 34px; height: 34px; }
+      .sc-brand span:last-child { font-size: 13px; }
+      .sc-nav > .sc-button { padding-inline: 10px; }
+      .sc-nav > .sc-button span { display: none; }
+      .sc-route-card { min-height: 300px; }
+      .sc-maze-grid { inset: 22px; border-width: 4px; }
+      .sc-maze-wall { height: 4px; }
+      .sc-card,
+      .sc-flow-card { padding: 24px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .sc-button,
+      .sc-reveal { transition: none; }
+      .sc-reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body class="showcase-page">
+  <a class="sc-skip" href="#main">본문으로 건너뛰기</a>
+
+  <header class="sc-header">
+    <nav class="sc-nav sc-shell" aria-label="발표 페이지 주요 메뉴">
+      <a class="sc-brand" href="#top" aria-label="RoverLab 발표 페이지 맨 위로">
+        <span class="sc-brand-mark" aria-hidden="true">RL</span>
+        <span>ROVERLAB</span>
+      </a>
+      <div class="sc-nav-links">
+        <a href="#story">Origin</a>
+        <a href="#explore">Explore</a>
+        <a href="#evolution">Evolution</a>
+        <a href="#lessons">Lessons</a>
+      </div>
+      <a class="sc-button sc-button-primary" href="./">
+        <span>모험 시작하기</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="sc-hero" id="top">
+      <div class="sc-shell sc-hero-grid">
+        <div class="sc-reveal">
+          <p class="sc-kicker">Autonomous Robotics Lab</p>
+          <h1>Build, Learn,<span>Explore Autonomy.</span></h1>
+          <p class="sc-hero-lead">
+            <strong>코드 한 줄에서 시작되는 자율주행 모험.</strong><br>
+            센서 기반 주행 코드를 만들고, 미로에서 실험하며, 차량이 내리는 판단을 직접 탐험해 보세요.
+          </p>
+          <div class="sc-actions">
+            <a class="sc-button sc-button-primary" href="./">RoverLab 체험하기 <span aria-hidden="true">→</span></a>
+            <a class="sc-button" href="#demo">주행 장면 보기</a>
+          </div>
+        </div>
+
+        <div class="sc-route-card sc-reveal" aria-label="픽셀 그래픽으로 표현한 RoverLab 미로 탐험">
+          <div class="sc-maze-grid" aria-hidden="true">
+            <span
+              class="sc-maze-wall from-left"
+              style="--wall-left: 0; --wall-top: 22%; --wall-width: 78%;"
+            ></span>
+            <span
+              class="sc-maze-wall from-right"
+              style="--wall-left: 25%; --wall-top: 44%; --wall-width: 75%;"
+            ></span>
+            <span
+              class="sc-maze-wall from-left"
+              style="--wall-left: 0; --wall-top: 66%; --wall-width: 70%;"
+            ></span>
+            <span
+              class="sc-maze-wall from-right"
+              style="--wall-left: 32%; --wall-top: 84%; --wall-width: 68%;"
+            ></span>
+            <span class="sc-route-dot" style="top: 12%; left: 45%;"></span>
+            <span class="sc-route-dot" style="top: 33%; right: 10%;"></span>
+            <span class="sc-route-dot" style="top: 55%; left: 10%;"></span>
+            <span class="sc-route-dot" style="top: 75%; right: 18%;"></span>
+            <span class="sc-start">START</span>
+            <span class="sc-rover">ROVER</span>
+            <span class="sc-goal" aria-label="도착 지점"></span>
+          </div>
+          <span class="sc-scroll-note">SCROLL TO EXPLORE ↓</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-section sc-demo" id="demo">
+      <div class="sc-shell">
+        <div class="sc-demo-head sc-reveal">
+          <h2>Watch the rover think,<br>turn, and move.</h2>
+          <p>LIVE RUN / SENSOR-DRIVEN NAVIGATION<br>RECORDED IN ROVERLAB</p>
+        </div>
+        <figure class="sc-video-window sc-reveal">
+          <div class="sc-window-bar" aria-hidden="true">
+            <span class="sc-window-dot"></span>
+            <span class="sc-window-dot"></span>
+            <span class="sc-window-dot"></span>
+            <span class="sc-window-title">roverlab / simulation-run.mp4</span>
+          </div>
+          <video id="showcase-video" autoplay muted loop playsinline controls preload="metadata">
+            브라우저가 MP4 영상을 지원하지 않습니다.
+          </video>
+          <figcaption class="sc-video-caption">
+            <span>센서값을 읽고 매 프레임 다음 행동을 결정하는 미로 주행 시뮬레이션</span>
+            <span>PLAYBACK / 2026.07.31</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="sc-section sc-story-section" id="story">
+      <div class="sc-shell sc-story-grid">
+        <div class="sc-story sc-reveal">
+          <p class="sc-kicker">The Adventure Begins</p>
+          <h2>실제 RC카에서<br>시작한 질문.</h2>
+          <p>
+            실제 차량의 알고리즘을 바꿀 때마다 장비에 코드를 올리고 미로를 다시 주행시키는 데에는
+            많은 시간이 필요했습니다. 충돌이 일어나도 센서가 무엇을 보았고 코드가 왜 그 방향을
+            골랐는지 바로 알기 어려웠습니다.
+          </p>
+          <p>
+            그래서 실제 차량에 적용하기 전에 브라우저에서 코드를 빠르게 실행하고, 센서의 관측부터
+            주행 결과까지 한 화면에서 확인할 수 있는 RoverLab을 만들었습니다.
+          </p>
+        </div>
+        <blockquote class="sc-quote sc-reveal">
+          “내 코드가 미로 위에서 어떻게 판단하는지, 실제 차량을 움직이기 전에 볼 수 있다면?”
+        </blockquote>
+      </div>
+    </section>
+
+    <section class="sc-section" id="explore">
+      <div class="sc-shell">
+        <div class="sc-section-head sc-reveal">
+          <p class="sc-kicker">Choose Your Mission</p>
+          <h2>누구나 자신만의<br>주행 미션을 만들 수 있습니다.</h2>
+          <p>
+            자율주행을 처음 배우는 사람부터 실제 로봇 제어 코드를 검증하는 개발자까지,
+            조건을 바꾸고 결과를 비교하며 더 나은 판단을 찾아갑니다.
+          </p>
+        </div>
+        <div class="sc-mission-grid">
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">LEARN</span>
+            <h3>자율주행과 로보틱스를 처음 배우는 사람</h3>
+            <p>센서값과 차량의 움직임을 연결해서 보며 제어 코드가 동작하는 원리를 익힙니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">TEST</span>
+            <h3>새로운 주행 알고리즘을 빠르게 시험할 때</h3>
+            <p>실제 RC카에 적용하기 전에 브라우저에서 충돌과 회전 판단을 먼저 검증합니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">COMPARE</span>
+            <h3>알고리즘별 결과를 비교하고 싶은 사람</h3>
+            <p>주행 시간, 이동 거리, 충돌과 회전 횟수를 같은 조건에서 나란히 비교합니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">DEBUG</span>
+            <h3>특정 구간에서 반복되는 실패를 찾을 때</h3>
+            <p>실시간 센서값과 경로를 함께 보며 차량이 잘못 판단하기 시작한 지점을 추적합니다.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-section sc-flow">
+      <div class="sc-shell">
+        <div class="sc-section-head sc-reveal">
+          <p class="sc-kicker">How to Explore</p>
+          <h2>조건을 고르고,<br>코드를 달리게 합니다.</h2>
+          <p>복잡한 설치 없이 세 번의 선택으로 나만의 자율주행 실험을 시작합니다.</p>
+        </div>
+        <div class="sc-flow-grid sc-reveal">
+          <article class="sc-flow-card">
+            <span class="sc-flow-icon" aria-hidden="true">+</span>
+            <h3>실험 환경을 만듭니다</h3>
+            <p>미로와 차량 비율, 바닥 재질, 모터 출력, 사용할 센서를 선택합니다.</p>
+          </article>
+          <article class="sc-flow-card">
+            <span class="sc-flow-icon" aria-hidden="true">{ }</span>
+            <h3>판단 코드를 작성합니다</h3>
+            <p><code>drive(sensor)</code>에서 센서값을 읽고 다음 프레임의 움직임을 결정합니다.</p>
+          </article>
+          <article class="sc-flow-card">
+            <span class="sc-flow-icon" aria-hidden="true">↗</span>
+            <h3>결과를 읽고 개선합니다</h3>
+            <p>경로, 센서값, 시간과 충돌 기록을 보며 코드를 수정하고 다시 실행합니다.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-section">
+      <div class="sc-shell">
+        <div class="sc-section-head sc-reveal">
+          <p class="sc-kicker">Your Explorer’s Toolkit</p>
+          <h2>보이지 않던 판단을<br>화면 위에 꺼냅니다.</h2>
+          <p>
+            코드를 실행하는 데서 멈추지 않고, 조건과 관측값과 결과를 함께 기록해
+            하나의 반복 가능한 실험으로 만듭니다.
+          </p>
+        </div>
+        <div class="sc-feature-grid">
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">CODE LAB</span>
+            <h3>한 함수에 차량의 판단을 담습니다</h3>
+            <p>전방과 좌우 센서의 거리를 읽고 전진, 회전 또는 좌우 바퀴 출력을 반환합니다.</p>
+            <pre class="sc-code-block" aria-label="drive sensor 코드 예시"><code><span class="accent">function</span> drive(sensor) {
+  <span class="accent">if</span> (sensor.front &lt; <span class="value">30</span>) {
+    <span class="accent">return</span> {
+      leftWheel: <span class="value">1</span>,
+      rightWheel: <span class="value">-1</span>
+    };
+  }
+  <span class="accent">return</span> { forward: <span class="value">true</span> };
+}</code></pre>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">SENSORS</span>
+            <h3>다섯 방향의 거리 관측</h3>
+            <p>전방·좌측·우측·대각선·후방 센서를 켜고 끄거나 위치를 직접 조절합니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">MAZE LAB</span>
+            <h3>프리셋부터 나만의 미로까지</h3>
+            <p>랜덤 미로를 만들거나 벽과 출발·도착 지점을 편집해 새로운 조건을 시험합니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">TUNING</span>
+            <h3>차량과 바닥 조건 변경</h3>
+            <p>차체 비율, 바닥 재질, 모터 힘과 회전 민감도를 바꿔 같은 코드의 차이를 관찰합니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">RUN HISTORY</span>
+            <h3>실행 기록과 결과 비교</h3>
+            <p>시간·거리·충돌·회전 횟수와 설정을 저장하고, 선택한 주행을 표와 차트로 비교합니다.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-section sc-evolution" id="evolution">
+      <div class="sc-shell">
+        <div class="sc-section-head sc-reveal">
+          <p class="sc-kicker">From Prototype to Exploration Lab</p>
+          <h2>움직이는 시뮬레이터에서<br>반복 가능한 실험 도구로.</h2>
+          <p>
+            처음에는 코드대로 차량이 움직이는지를 확인했습니다. 다음 단계에서는
+            왜 그런 결과가 나왔는지 설명하고 다시 비교할 수 있도록 도구의 역할을 넓혔습니다.
+          </p>
+        </div>
+        <div class="sc-evolution-grid">
+          <article class="sc-week sc-reveal">
+            <span class="sc-week-label">FIRST WEEK / PROTOTYPE</span>
+            <h3>먼저, 믿고 달릴 수 있게</h3>
+            <ul>
+              <li>기본 미로 주행과 사용자 코드 실행</li>
+              <li>반응형 캔버스와 엔진 상태 동기화</li>
+              <li>실시간 센서 텔레메트리</li>
+              <li>미로 편집과 저장</li>
+              <li>주행 시간·거리·충돌 측정</li>
+            </ul>
+          </article>
+          <span class="sc-evolution-arrow sc-reveal" aria-hidden="true">→</span>
+          <article class="sc-week sc-reveal">
+            <span class="sc-week-label">SECOND WEEK / LAB</span>
+            <h3>그리고, 이유를 탐험할 수 있게</h3>
+            <ul>
+              <li>실행 기록·재실행·비교표와 차트</li>
+              <li>5개 센서와 센서 위치 편집</li>
+              <li>차체·바닥·모터 조건 설정</li>
+              <li>일시정지·재개와 결과 이미지 저장</li>
+              <li>Soft Pixel UI와 GitHub Pages 배포</li>
+            </ul>
+          </article>
+        </div>
+        <p class="sc-change-note sc-reveal">
+          “움직이는가?”에서 “왜 이렇게 움직였는가?”로 질문이 바뀌면서,
+          RoverLab도 시뮬레이터에서 실험실로 발전했습니다.
+        </p>
+      </div>
+    </section>
+
+    <section class="sc-section sc-lessons" id="lessons">
+      <div class="sc-shell">
+        <div class="sc-section-head sc-reveal">
+          <p class="sc-kicker">Lessons from the Maze</p>
+          <h2>멈춘 곳도<br>좋은 결과였습니다.</h2>
+          <p>
+            예상대로 움직이지 않은 순간마다 시뮬레이션과 제어 코드가 실제로 무엇을
+            가정하고 있는지 다시 보게 되었습니다.
+          </p>
+        </div>
+        <div class="sc-lesson-grid">
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">CONTROL LOOP</span>
+            <h3>한 번의 명령이 아니었습니다</h3>
+            <p><code>drive()</code>가 매 프레임 호출되기 때문에 이전 상태를 잘못 관리하면 같은 회전이 반복됐습니다. 제어 주기와 상태를 함께 설계해야 한다는 점을 배웠습니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">GEOMETRY</span>
+            <h3>열린 길과 지나갈 수 있는 길은 달랐습니다</h3>
+            <p>실제 비율에 가까운 차체는 좁은 통로에서 회전 중 모서리에 부딪혔습니다. 경로뿐 아니라 차체의 폭과 회전 반경도 판단의 일부였습니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">DATA</span>
+            <h3>보이는 이름만으로는 부족했습니다</h3>
+            <p>이름이 같은 미로가 기록을 덮어쓰는 문제를 겪으며, 사용자에게 보이는 이름과 데이터를 구분하는 식별자를 따로 관리했습니다.</p>
+          </article>
+          <article class="sc-card sc-reveal">
+            <span class="sc-card-code">DEPLOY</span>
+            <h3>로컬의 성공이 배포의 성공은 아니었습니다</h3>
+            <p>GitHub Pages의 하위 경로에서 링크가 깨지지 않도록 상대 경로를 적용하고, 소개 페이지까지 실제 빌드 결과에 포함해 검증했습니다.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="sc-closing">
+      <div class="sc-shell sc-reveal">
+        <p class="sc-kicker">Ready for Your First Run?</p>
+        <h2>Your automatic adventure begins here.</h2>
+        <p>
+          정답을 보여주는 대신, 코드가 보고 판단하고 움직이는 과정을 직접 탐험해 보세요.
+          미로와 조건을 바꾸고 다시 달릴 때마다 새로운 질문이 시작됩니다.
+        </p>
+        <div class="sc-actions">
+          <a class="sc-button sc-button-primary" href="./">RoverLab 시작하기 <span aria-hidden="true">↗</span></a>
+          <a class="sc-button sc-button-dark" href="#top">처음으로 돌아가기 ↑</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sc-footer sc-shell">
+    <span>© 2026 RoverLab / Autonomous Robotics Lab</span>
+    <span>Build · Learn · Explore</span>
+  </footer>
+
+  <script>
+    (() => {
+      const showcaseVideo = document.getElementById("showcase-video");
+      if (showcaseVideo) {
+        showcaseVideo.src = window.location.protocol === "file:"
+          ? "./public/media/roverlab-simulation.mp4"
+          : "./media/roverlab-simulation.mp4";
+      }
+
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const revealItems = document.querySelectorAll(".sc-reveal");
+
+      if (reducedMotion || !("IntersectionObserver" in window)) {
+        revealItems.forEach((item) => item.classList.add("is-visible"));
+        return;
+      }
+
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        });
+      }, { threshold: 0.12 });
+
+      revealItems.forEach((item) => observer.observe(item));
+    })();
+  </script>
+</body>
+</html>
